@@ -1,10 +1,10 @@
-# Direct dependency pins; a complete resolved platform lock is a release gate.
-fastapi==0.128.2
+# Direct dependencies. CPU images install from the platform-specific locks.
+fastapi==0.168.0
 uvicorn==0.48.0
-python-multipart==0.0.29
+python-multipart==0.0.31
 pydantic==2.13.5
 httpx==0.28.1
-pillow==12.3.0
+pillow==13.0.0
 PyYAML==6.0.3
 numpy==2.3.5
 opencv-python==4.13.0.92

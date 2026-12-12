@@ -6,10 +6,12 @@ These tests explicitly do not establish real YOLO training or detection quality.
 from pathlib import Path
 from types import SimpleNamespace
 import json
+import zipfile
 import cv2
 import numpy as np
 import pytest
 from engine import runtime
+from engine.contracts import Predict
 from examples.make_demo import make_demo
 
 class Array:
@@ -20,6 +22,10 @@ class Array:
 class FakeModel:
     def __init__(self,architecture,task):
         self.architecture=architecture; self.task=task
+        self.names={0: "rectangle"}
+    def add_callback(self, event, callback):
+        assert event == "on_model_save"
+        self.on_save = callback
     def train(self,**kw):
         assert self.architecture=='yolov8n.yaml' and self.task=='detect'
         assert kw['pretrained'] is False and kw['amp'] is False
@@ -27,7 +33,11 @@ class FakeModel:
         assert Path(kw['data']).is_file()
         checkpoint=Path(kw['project'])/'best.pt'; checkpoint.parent.mkdir()
         checkpoint.write_bytes(b'fake-native-test-checkpoint')
-        self.trainer=SimpleNamespace(best=checkpoint)
+        last = checkpoint.with_name("last.pt")
+        last.write_bytes(b"fake-final-checkpoint")
+        self.trainer=SimpleNamespace(best=checkpoint, last=last, epoch=0, tloss=.3, metrics={"map": .5},
+                                     label_loss_items=lambda loss: {"train/box_loss": loss})
+        self.on_save(self.trainer)
         return SimpleNamespace(results_dict={'metric':np.float32(.5),'bad':float('nan')})
     def predict(self,source,**kw):
         h,w=source.shape[:2]
@@ -40,6 +50,8 @@ def test_training_native_arguments_and_metadata(tmp_path,monkeypatch):
     result=runtime.training(job,{'job_id':'a'*32,'config':{'classes':['rectangle'],'epochs':1,'image_size':64,'batch':2}})
     assert result['model_id']=='a'*32 and result['model_sha256']==runtime.sha256(job/'model.pt')
     assert result['metrics']=={'metric':.5} and result['initialization']=='scratch'
+    assert result["epochs_completed"] == 1 and result["last_epoch_metrics"]["train/box_loss"] == .3
+    assert result["last_sha256"] == runtime.sha256(job / "last.pt")
     assert result['dataset_summary']['val']['images']==4
 
 @pytest.mark.parametrize('kind',['image','video'])
@@ -70,3 +82,38 @@ def test_bad_checkpoint_and_nonvideo_rejected(tmp_path,monkeypatch):
     with pytest.raises(RuntimeError,match='checksum'): runtime.inference(job,req)
     req['checkpoint_sha256']=runtime.sha256(model)
     with pytest.raises(ValueError,match='only local'): runtime.inference(job,req)
+
+def test_tiled_coordinates_and_class_aware_reconciliation(monkeypatch):
+    def predict(model, tile, cfg, device, index, timestamp):
+        origin = int(tile[0, 0, 0])
+        detections = [{"class_id": 0, "confidence": .9 - origin/1000,
+                       "bbox": {"x": 90-origin, "y": 30, "width": 18, "height": 20}}]
+        if origin:
+            detections.append({"class_id": 1, "confidence": .6,
+                               "bbox": {"x": 90-origin, "y": 30, "width": 18, "height": 20}})
+        return {"detections": detections}
+    monkeypatch.setattr(runtime, "frame_result", predict)
+    frame = np.zeros((128, 200, 3), dtype=np.uint8)
+    frame[:, :, 0] = np.arange(200)
+    cfg = Predict(model_id="a"*32, tile_size=128, tile_overlap=56)
+    result = runtime.tiled_frame(None, frame, cfg, "cpu", 5)
+    assert (result["image_width"], result["image_height"], result["tiles_processed"]) == (200, 128, 2)
+    assert result["frame_index"] == 5
+    assert [(d["class_id"], d["bbox"]["x"]) for d in result["detections"]] == [(0, 90), (1, 90)]
+
+def test_image_batch_order_names_and_frame_cap(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, "init_backend", lambda: (FakeModel, "cpu"))
+    _, image = make_demo(tmp_path / "demo")
+    job = tmp_path / "job"
+    job.mkdir()
+    with zipfile.ZipFile(job / "input.media", "w") as archive:
+        archive.write(image, "z.png")
+        archive.write(image, "a.png")
+    model = tmp_path / "model.pt"
+    model.write_bytes(b"synthetic fixture")
+    result = runtime.inference(job, {"checkpoint": str(model), "checkpoint_sha256": runtime.sha256(model),
+                                   "config": {"model_id": "a"*32, "media_type": "images", "max_frames": 1,
+                                              "confidence": 0.0}})
+    frame = json.loads((job / "predictions.jsonl").read_text())
+    assert result["truncated"] and result["frames_processed"] == 1
+    assert frame["frame_index"] == 0 and frame["image_name"] == "z.png"

@@ -46,7 +46,7 @@ def wait(c,j,headers=HEAD):
     deadline=time.monotonic()+5
     while time.monotonic()<deadline:
         row=c.get(f"/v1/jobs/{j}",headers=headers).json()
-        if row["status"] in ("failed","succeeded"): return row
+        if row["status"] in ("failed","succeeded","cancelled"): return row
         time.sleep(.05)
     pytest.fail("job did not finish")
 
@@ -70,6 +70,7 @@ def test_full_api_path(cfg,data):
         r=c.post("/v1/inference/jobs",headers=HEAD,**args); assert r.status_code==202,r.text
         inf=r.json()["id"]; assert wait(c,inf)["status"]=="succeeded"
         assert json.loads(c.get(f"/v1/jobs/{inf}/predictions",headers=HEAD).text)["frame_index"]==0
+        assert c.get(f"/v1/jobs/{inf}/predictions?format=json",headers=HEAD).json() == [{"frame_index":0,"detections":[]}]
         assert c.get(f"/v1/jobs/{inf}/predictions",headers=OTHER).status_code==404
         assert c.get(f"/v1/jobs/{j}/predictions",headers=HEAD).status_code==404
         assert c.get(f"/v1/models/{j}/weights",headers=HEAD).status_code==404
@@ -101,6 +102,26 @@ def test_good_archive(tmp_path,data):
     yaml,summary=materialize(data[0],tmp_path/"out",["rectangle"])
     assert yaml.exists() and summary["train"]["images"]==8 and summary["val"]["images"]==4
 
+def test_coco_conversion_preserves_coordinates_and_keeps_test_separate(tmp_path, data):
+    archive = tmp_path / "coco.zip"
+    box = [12, 20, 24, 20]
+    with zipfile.ZipFile(archive, "w") as z:
+        for split in ("train", "val", "test"):
+            name = f"{split}.png"
+            z.write(data[1], f"images/{split}/{name}")
+            z.writestr(f"annotations/{split}.json", json.dumps({
+                "categories": [{"id": 91, "name": "rectangle"}],
+                "images": [{"id": 7, "file_name": name, "width": 96, "height": 96}],
+                "annotations": [{"id": 42, "image_id": 7, "category_id": 91, "bbox": box}],
+            }))
+    dest = tmp_path / "out"
+    config, summary = materialize(archive, dest, ["rectangle"], dataset_format="coco")
+    assert "test: images/test" in config.read_text()
+    assert summary["test"] == {"images": 1, "objects_per_class": [1]}
+    for split in summary:
+        values = (dest / "labels" / split / f"{split}.txt").read_text().split()
+        assert list(map(float, values)) == pytest.approx([0, 24/96, 30/96, 24/96, 20/96])
+
 def test_missing_truth_and_invalid_coords(tmp_path,data):
     for index, replacement in enumerate([None,"0 .5 .5 2 .1\n","1 .5 .5 .2 .2\n","0 nan .5 .2 .2\n"]):
         target=tmp_path/f"bad{index}.zip"
@@ -128,11 +149,70 @@ def test_interrupted_job_and_queue_limit(cfg):
     assert store.get("a"*32,"client_a")["error"]=="interrupted_execution"
     assert store.get("a"*32,"client_b") is None
 
+def test_client_quota_and_offline_retention(cfg):
+    cfg.root.mkdir()
+    jobs = cfg.root / "jobs"
+    jobs.mkdir()
+    store = Store(cfg.root)
+    model, failure, pending = ("a"*32, "b"*32, "c"*32)
+    assert store.create(model, "client_a", "training", 3, max_owner_active=1)
+    assert not store.create(failure, "client_a", "training", 3, max_owner_active=1)
+    assert store.create(failure, "client_b", "training", 3, max_owner_active=1, key="reuse",
+                        fingerprint="v1")
+    assert store.claim()["id"] == model
+    assert store.finish(model, "succeeded")
+    assert store.claim()["id"] == failure
+    assert store.finish(failure, "failed")
+    assert store.create(pending, "client_b", "inference", 3)
+    for identifier in (model, failure, pending):
+        (jobs / identifier).mkdir()
+    with pytest.raises(ValueError):
+        store.mark_expired(time.time() + 1, include_models=True)
+    assert store.mark_expired(time.time() + 1, include_models=False) == 1
+    assert store.purge_pending(jobs) == 1
+    assert not (jobs / failure).exists()
+    assert store.get(failure, "client_b") is None
+    assert (jobs / model).is_dir() and (jobs / pending).is_dir()
+    assert store.create("d"*32, "client_b", "training", 3, key="reuse", fingerprint="v2")
+
 def test_schema_ranges():
     with pytest.raises(ValidationError): Predict(model_id="0"*32,confidence=1.5)
     with pytest.raises(ValidationError): Train(classes=["x"],epochs="1")
     with pytest.raises(ValidationError): Train(classes=["x"],image_size=641)
     with pytest.raises(ValidationError): Predict(model_id="../../etc/passwd")
+    with pytest.raises(ValidationError): Train(classes=["x"],learning_rate=.01)
+    assert Train(classes=["x"],learning_rate=.01,optimizer="SGD").learning_rate == .01
+
+def test_cancellation_and_idempotency_across_restart(cfg, data):
+    from threading import Event
+
+    entered = Event()
+    def held_runner(job, config, stop):
+        (job / "progress.json").write_text('{"epochs_completed":1}')
+        entered.set()
+        assert stop.wait(4)
+        raise RuntimeError("cancelled")
+
+    key = HEAD | {"Idempotency-Key": "synthetic-submission"}
+    with TestClient(create_app(cfg, held_runner)) as c:
+        running = send_train(c, data, headers=key).json()["id"]
+        assert entered.wait(3)
+        assert send_train(c, data, headers=key).json()["id"] == running
+        assert send_train(c, data, headers=key, epochs=2).status_code == 409
+        queued = send_train(c, data, headers=OTHER | {"Idempotency-Key": "synthetic-submission"}).json()["id"]
+        assert queued != running
+        assert c.post(f"/v1/jobs/{queued}/cancel", headers=HEAD).status_code == 404
+        assert c.post(f"/v1/jobs/{queued}/cancel", headers=OTHER).json()["status"] == "cancelled"
+        assert c.get(f"/v1/jobs/{running}/progress", headers=OTHER).status_code == 404
+        assert c.get(f"/v1/jobs/{running}/progress", headers=HEAD).json()["progress"] == {"epochs_completed": 1}
+        assert c.post(f"/v1/jobs/{running}/cancel", headers=HEAD).status_code == 200
+        assert wait(c, running)["status"] == "cancelled"
+        assert c.get("/v1/models", headers=HEAD).json() == []
+        for job in (running, queued):
+            assert not (cfg.root / "jobs" / job / "input.zip").exists()
+    with TestClient(create_app(cfg, held_runner)) as c:
+        assert send_train(c, data, headers=key).json()["id"] == running
+        assert c.post(f"/v1/jobs/{running}/cancel", headers=HEAD).json()["status"] == "cancelled"
 
 def test_openapi_source_offer(cfg):
     with TestClient(create_app(cfg,synthetic_runner)) as c:
@@ -171,6 +251,24 @@ def test_client_over_real_loopback(cfg,data):
     finally:
         server.should_exit=True; thread.join(10); sock.close()
         assert not thread.is_alive()
+
+def test_client_retries_reads_after_connection_loss_only(monkeypatch):
+    import httpx
+    from client.open_yolo_client import Client
+
+    attempts = []
+    with Client("https://example.org", A) as client:
+        def request(method, path, **kwargs):
+            attempts.append(method)
+            if attempts == ["GET", "GET"]:
+                req = httpx.Request(method, "https://example.org" + path)
+                return httpx.Response(200, request=req, json={"status": "queued"})
+            raise httpx.RemoteProtocolError("lost connection")
+        monkeypatch.setattr(client.http, "request", request)
+        assert client.status("a"*32) == {"status": "queued"}
+        with pytest.raises(httpx.RemoteProtocolError):
+            client.cancel("a"*32)
+        assert attempts == ["GET", "GET", "POST"]
 
 def test_missing_backend_fails_closed(cfg,data):
     import importlib.util

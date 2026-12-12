@@ -1,12 +1,13 @@
 # Licensing and corresponding source
 
 - Server, engine, build scripts, server documentation, and examples: AGPL-3.0-only. See the complete `LICENSE` at the repository root.
-- `client/`: independently authored HTTP-only MIT client. See `client/LICENSE`. It does not import the server or the ML framework. Its licence is not a licence for any server or model.
-- Ultralytics is a separate upstream dependency, used under its AGPL terms. The initial package candidate is `ultralytics==8.3.235` (PyPI, 4 December 2025), published from upstream commit `4b884f4a44685f6ea45f4676c1bca50a2d72d443`. Its published source archive SHA-256 is `33cb607226a4876fe821386aa71c020d865bd2480ddd42847792cf09abd3f456`, and the universal wheel SHA-256 is `217660541d38b91ded0e9450a84edff1d457386bb357119fec5680db9bf53c03`. These are published reference hashes, not locally verified downloads.
+- `client/` and `clients/php/` contain the independent MIT-licensed HTTP clients. Each directory carries its own licence. The clients use the public HTTP API and have no machine-learning dependencies.
+- Ultralytics is a separate upstream dependency used under its AGPL terms. The engine uses `ultralytics==8.3.235` (PyPI, 4 December 2025), tagged at upstream commit `4b884f4a44685f6ea45f4676c1bca50a2d72d443`. The downloaded source archive verified to SHA-256 `33cb607226a4876fe821386aa71c020d865bd2480ddd42847792cf09abd3f456` and the universal wheel verified to `217660541d38b91ded0e9450a84edff1d457386bb357119fec5680db9bf53c03`. The YOLOv8 YAML was identical in the source and wheel and contains definitions for all five detection scales.
 - Upstream source: https://github.com/ultralytics/ultralytics/tree/4b884f4a44685f6ea45f4676c1bca50a2d72d443
 - Source package: https://pypi.org/project/ultralytics/8.3.235/
 - Upstream licensing: https://www.ultralytics.com/license
 - AGPL text and section 13: https://www.gnu.org/licenses/agpl-3.0.html
+- [Python dependency licence register](THIRD_PARTY_NOTICES.md)
 
 ## Operating requirements
 

@@ -1,0 +1,14 @@
+{
+  "name": "open-yolo-engine/http-client",
+  "description": "Independent HTTP client for the Open YOLO Engine v1 API",
+  "version": "0.2.0-dev",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.2",
+    "ext-curl": "*",
+    "ext-json": "*"
+  },
+  "autoload": {
+    "psr-4": {"OpenYoloEngine\\": "src/"}
+  }
+}

@@ -2,7 +2,7 @@
 
 A standalone, self-hosted, general-purpose computer vision training and inference service. It implements a versioned HTTP API for native Ultralytics YOLOv8 object detection. Clients can submit labelled datasets, wait for training, register remote model references, and process images or video. The service is not tied to any particular application. The independent HTTP client is MIT-licensed; the server is AGPL-3.0-only.
 
-**Development candidate 0.1.0. Not a production release.** Native runtime, Docker image, dependency closure and GPU acceptance are not yet verified. The first scope is YOLOv8 detection (n/s/m/l/x), scratch initialization, and image or sampled video inference. No pretrained checkpoints, segmentation, model export, remote URL input or live streaming. Licensing of trained models and corresponding source remains an explicit release gate.
+**Development version.** The engine supports YOLOv8 object detection from scratch, YOLO or COCO training annotations, and image, image-batch and sampled-video inference. See [validation](docs/VALIDATION.md) for the exact versions, hardware and behavior tested.
 
 ## Architecture
 
@@ -25,7 +25,9 @@ There are no consumer-specific dependencies. The engine owns training, inference
 
 - [API reference](docs/API.md) and generated OpenAPI (`/openapi.json`)
 - [Dataset format and example](docs/DATASET.md)
-- [Python HTTP client](client/README.md)
+- [Training](docs/TRAINING.md) and [inference](docs/INFERENCE.md)
+- [Architecture](docs/ARCHITECTURE.md) and [deployment](docs/DEPLOYMENT.md)
+- [Python HTTP client](client/README.md) and [PHP HTTP client](clients/php/README.md)
 - [Security and deployment configuration](docs/SECURITY.md)
 - [Licensing and corresponding-source policy](docs/LICENSING.md)
 - [Validation and release checklist](docs/VALIDATION.md)
@@ -41,7 +43,7 @@ bash tests/docker-smoke.sh
 
 For manual local development, use Python 3.12 and an isolated virtual environment. Install the server dependencies and a matching PyTorch/torchvision CPU or CUDA build; `Dockerfile` documents the initial direct pins. Configure environment variables listed in `docs/SECURITY.md`, generate synthetic input with `python -m examples.make_demo /tmp/demo`, and run `python -m uvicorn engine.app:factory --factory --host 127.0.0.1 --port 8080 --workers 1`. Install the independent client with `python -m pip install ./client`. Expose only behind a suitably secured reverse proxy after acceptance.
 
-The GPU candidate is the same source with `TORCH_INDEX=https://download.pytorch.org/whl/cu128` and compatible NVIDIA Container Toolkit / driver; set `ENGINE_DEVICE=0` and explicitly assign a GPU. This is an untested build target, not verified CUDA support.
+The candidate CUDA build uses `--build-arg RUNTIME=cuda`. It requires explicit GPU assignment and a compatible NVIDIA driver and Container Toolkit. CUDA acceptance is pending.
 
 ## Licence
 

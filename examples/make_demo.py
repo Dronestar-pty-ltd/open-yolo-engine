@@ -6,15 +6,20 @@ import random
 import zipfile
 from PIL import Image, ImageDraw
 
-def make_demo(root: Path):
+def rectangle(rng):
+    im = Image.new("RGB", (96, 96), tuple(rng.randint(5, 40) for _ in range(3)))
+    x, y, w, h = rng.randint(8, 48), rng.randint(8, 48), 24, 20
+    ImageDraw.Draw(im).rectangle((x, y, x + w - 1, y + h - 1), fill=(245, 205, 60))
+    return im, {"x": x, "y": y, "width": w, "height": h}
+
+def make_demo(root: Path, *, train_count=8, val_count=4):
     root.mkdir(parents=True,exist_ok=True)
     rng=random.Random(17)
     with zipfile.ZipFile(root/"dataset.zip","w",zipfile.ZIP_DEFLATED) as z:
-        for split,count in [("train",8),("val",4)]:
+        for split,count in [("train",train_count),("val",val_count)]:
             for i in range(count):
-                im=Image.new("RGB",(96,96),(rng.randint(5,40),rng.randint(5,40),rng.randint(5,40)))
-                x=rng.randint(8,48); y=rng.randint(8,48); w=24; h=20
-                ImageDraw.Draw(im).rectangle((x,y,x+w-1,y+h-1),fill=(245,205,60))
+                im, box = rectangle(rng)
+                x, y, w, h = (box[name] for name in ("x", "y", "width", "height"))
                 buf=io.BytesIO(); im.save(buf,format="PNG")
                 name=f"{split}{i}"
                 z.writestr(f"images/{split}/{name}.png",buf.getvalue())

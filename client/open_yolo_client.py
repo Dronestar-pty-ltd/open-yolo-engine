@@ -8,6 +8,9 @@ import httpx
 class JobFailed(RuntimeError):
     pass
 
+class JobCancelled(JobFailed):
+    pass
+
 class Client:
     def __init__(self, base_url: str, token: str, *, timeout=120, allow_local_http=False):
         url = httpx.URL(base_url)
@@ -21,17 +24,31 @@ class Client:
     def __exit__(self,*args): self.close()
     def close(self): self.http.close()
     def _json(self,method,path,**kw):
-        r = self.http.request(method,path,**kw); r.raise_for_status(); return r.json()
+        try:
+            response = self.http.request(method, path, **kw)
+        except httpx.TransportError:
+            if method != "GET":
+                raise
+            response = self.http.request(method, path, **kw)
+        response.raise_for_status()
+        return response.json()
     def capabilities(self): return self._json("GET","/v1/capabilities")
     def source(self): return self._json("GET","/source")
-    def train(self,dataset,**config):
+    def health(self): return self._json("GET", "/health")
+    def ready(self): return self._json("GET", "/ready")
+    def openapi(self): return self._json("GET", "/openapi.json")
+    def train(self,dataset,*,idempotency_key=None,**config):
         with Path(dataset).open("rb") as f:
-            return self._json("POST","/v1/training/jobs",data={"config":json.dumps(config)},files={"dataset":("dataset.zip",f,"application/zip")})
-    def infer(self,media,**config):
+            headers = {"Idempotency-Key": idempotency_key} if idempotency_key is not None else None
+            return self._json("POST","/v1/training/jobs",headers=headers,data={"config":json.dumps(config)},files={"dataset":("dataset.zip",f,"application/zip")})
+    def infer(self,media,*,idempotency_key=None,**config):
         with Path(media).open("rb") as f:
-            return self._json("POST","/v1/inference/jobs",data={"config":json.dumps(config)},files={"media":("input",f,"application/octet-stream")})
+            headers = {"Idempotency-Key": idempotency_key} if idempotency_key is not None else None
+            return self._json("POST","/v1/inference/jobs",headers=headers,data={"config":json.dumps(config)},files={"media":("input",f,"application/octet-stream")})
     def status(self,job_id): return self._json("GET",f"/v1/jobs/{job_id}")
     def result(self,job_id): return self._json("GET",f"/v1/jobs/{job_id}/result")
+    def progress(self,job_id): return self._json("GET",f"/v1/jobs/{job_id}/progress")
+    def cancel(self,job_id): return self._json("POST",f"/v1/jobs/{job_id}/cancel")
     def models(self): return self._json("GET","/v1/models")
     def model(self,model_id): return self._json("GET",f"/v1/models/{model_id}")
     def wait(self,job_id,*,timeout=86400,poll=2):
@@ -41,6 +58,7 @@ class Client:
             row=self.status(job_id)
             if row["status"]=="succeeded": return self.result(job_id)
             if row["status"]=="failed": raise JobFailed(row.get("error") or "execution_failed")
+            if row["status"]=="cancelled": raise JobCancelled("job cancelled")
             remaining=deadline-time.monotonic()
             if remaining<=0: raise TimeoutError("job still pending; use the same job ID to resume polling")
             time.sleep(min(poll,remaining))
@@ -49,3 +67,5 @@ class Client:
             r.raise_for_status()
             for line in r.iter_lines():
                 if line: yield json.loads(line)
+    def predictions_json(self,job_id):
+        return self._json("GET",f"/v1/jobs/{job_id}/predictions",params={"format": "json"})

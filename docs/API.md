@@ -1,4 +1,4 @@
-# HTTP API v1 (0.1.0 development candidate)
+# HTTP API v1
 
 All `/v1/` endpoints require `Authorization: Bearer <token>`. TLS is mandatory across untrusted networks. Each configured client ID owns its own jobs, model references, and results. A request for another client's resource is answered with 404. This is application-level access control, not isolation of untrusted native code or a shared host. See `SECURITY.md`.
 
@@ -13,8 +13,10 @@ The service generates an OpenAPI schema at `GET /openapi.json` and documentation
 | POST | `/v1/training/jobs` | Submit a dataset archive and training settings. |
 | POST | `/v1/inference/jobs` | Submit an image/video and a previously trained model ID. |
 | GET | `/v1/jobs/{job_id}` | Poll durable execution state. |
+| GET | `/v1/jobs/{job_id}/progress` | Read the latest saved training epoch metrics. |
+| POST | `/v1/jobs/{job_id}/cancel` | Cancel a queued or running job. |
 | GET | `/v1/jobs/{job_id}/result` | Get successful result metadata. |
-| GET | `/v1/jobs/{job_id}/predictions` | Stream successful inference predictions (NDJSON). |
+| GET | `/v1/jobs/{job_id}/predictions` | Stream predictions as NDJSON or a JSON array. |
 | GET | `/v1/models` | List caller-owned successful training artifacts. |
 | GET | `/v1/models/{model_id}` | Read metadata of one model. |
 
@@ -35,6 +37,11 @@ The service generates an OpenAPI schema at `GET /openapi.json` and documentation
 | batch | Integer 1–128; default 8. |
 | seed | Integer 0–2147483647; default 0. |
 | initialization | Only `scratch`. No URLs, paths, checkpoints, user YAML, or arbitrary framework arguments accepted. |
+| dataset_format | `yolo` (default) or `coco`. See [dataset layouts](DATASET.md). |
+| optimizer | Optional `SGD`, `Adam`, `AdamW`, `RMSProp` or `auto`. |
+| learning_rate | Optional initial rate in (0, 1]. Requires an explicit optimizer such as `AdamW`. |
+| patience | Optional early-stopping patience in epochs, 0–1000. Use 0 to disable. |
+| augmentation | Optional object with `horizontal_flip`, `vertical_flip`, `mosaic`, `scale` and `translate` values in [0, 1]. When omitted, the native defaults apply. |
 
 Response status 202: job object with `id`, `kind`, `status`, `created`, `updated`, `error`. IDs are lowercase 32-hex strings. Timestamps are Unix seconds; error is null or a stable error code. A successful training job ID is also its `model_id`.
 
@@ -44,7 +51,7 @@ curl --fail-with-body -H "Authorization: Bearer $VISION_TOKEN" \
   -F 'dataset=@dataset.zip' "$VISION_URL/v1/training/jobs"
 ```
 
-The engine creates its own trusted dataset YAML, initialises native YOLOv8 from architecture YAML, trains and validates. A job succeeds only after a non-empty model artifact is produced and its SHA-256 is verified. The result contains `schema_version`, `model_id`, `architecture`, `task`, `initialization`, ordered `classes`, `model_sha256`, `dataset_sha256`, `dataset_summary` (train/val image and per-class object counts), `metrics` (finite native metrics), `training_config`, `device` and `weights_export_enabled:false`. Checkpoints remain on the service; no checkpoint download endpoint is provided.
+The engine creates a trusted dataset YAML and trains the selected architecture from scratch. The result contains `schema_version`, `model_id`, `architecture`, `task`, `initialization`, ordered `classes`, `model_sha256` (best checkpoint), `last_sha256` (final checkpoint), `dataset_sha256`, per-split `dataset_summary`, `metrics` from the best-checkpoint evaluation, `epochs_completed`, `last_epoch_metrics`, `training_config`, `device` and `weights_export_enabled:false`. Checkpoints remain in the engine volume.
 
 ## Image and video inference
 
@@ -57,13 +64,16 @@ The engine creates its own trusted dataset YAML, initialises native YOLOv8 from 
 | Field | Meaning and limits |
 | --- | --- |
 | model_id | Required successful model belonging to this client. |
-| media_type | `image` (JPEG/PNG), or `video` (local MP4/MOV/AVI accepted by decoder); default `image`. |
+| media_type | `image` (JPEG/PNG, default), `images` (flat ZIP of JPEG/PNG), or `video` (local MP4/MOV/AVI accepted by decoder). |
 | confidence | 0–1 inclusive; default 0.25. |
 | iou | Greater than zero, at most one; default 0.7. |
 | image_size | Multiple of 32, 64–2048; default 640. |
 | frame_stride | Sample every Nth decoded frame from frame 0; 1–10000, default 1. |
 | max_frames | Maximum returned sampled frames, 1–10000, default 1000. |
 | max_detections | Per-frame cap, 1–1000, default 300. |
+| classes | Optional list of unique zero-based class IDs from this model. |
+| tile_size | Optional multiple of 32 from 128 to 2048 for `image` and `images`. |
+| tile_overlap | Optional overlap in pixels, from 0 through 1024 and less than `tile_size`. Default 0. |
 
 ```bash
 curl --fail-with-body -H "Authorization: Bearer $VISION_TOKEN" \
@@ -71,19 +81,21 @@ curl --fail-with-body -H "Authorization: Bearer $VISION_TOKEN" \
   -F 'media=@image.png' "$VISION_URL/v1/inference/jobs"
 ```
 
-Poll the job until terminal. Successful result: `schema_version`, `model_id`, `media_type`, `frames_processed`, `truncated`, `predictions_format:"jsonl"`, `predictions_sha256`, `timestamp_basis:"nominal_frame_rate"`, `device`. The `predictions` endpoint returns one JSON object per line in decoded frame order. A frame with no predictions has an empty `detections` array. Example (illustrative, not measured model output):
+Poll the job until terminal. The result contains `schema_version`, `model_id`, `model_sha256`, `media_type`, `frames_processed`, `truncated`, `predictions_format:"jsonl"`, `predictions_sha256`, `timestamp_basis:"nominal_frame_rate"`, `device` and `elapsed_seconds`. By default, `predictions` returns one JSON object per line. Set `?format=json` for a JSON array with identical records. A frame with no predictions has an empty `detections` array.
 
 ```json
 {"frame_index":0,"timestamp_ms":0,"image_width":1920,"image_height":1080,"detections":[{"class_id":0,"label":"rectangle","confidence":0.91,"bbox":{"x":100.5,"y":210.0,"width":42.0,"height":30.0}}]}
 ```
 
-Coordinates refer to original decoded image dimensions in pixels, with origin at top-left. `x,y` are the top-left corner, `width,height` are extents. Image index and timestamp are zero. Video indices are zero-based decoded frame numbers; milliseconds are derived from nominal FPS, not frame presentation timestamps (variable-frame-rate precision is not supported). A truncated result explicitly reports the configured sampling/decode cap; it must not be presented as full-file inference. No live stream URLs, tracking, segmentation, geospatial logic or annotated video rendering in this version.
+Coordinates use original decoded pixels and a top-left origin. `x,y` locate the top-left corner and `width,height` give its size. Batch images include `image_name`, use the ZIP entry order and set timestamps to zero. An image ZIP can contain at most 256 flat, uniquely named files with 32 MiB per file and 512 MiB expanded total. The `max_frames` option caps batch and sampled-video results. Tiled results add `tiles_processed`. Video indices are zero-based and timestamps use nominal FPS. `truncated:true` means the configured sampling or decode cap limited the result.
 
 ## Polling, errors, resource handling
 
-States: `queued` -> `running` -> `succeeded` or `failed`. A server restart marks interrupted running jobs failed instead of silently replaying them. Queued jobs survive a restart. A `failed` job contains a generic error code; the operator can inspect private execution logs. A result is unavailable until a job succeeds. Client examples: `client/README.md`.
+Jobs move from `queued` to `running`, then `succeeded` or `failed`. Cancellation moves through `cancelling` to `cancelled` after cleanup. Cancelling a job already cancelled returns its state. Cancelling a succeeded or failed job returns HTTP 409. The progress endpoint returns `{"id":"…","status":"running","progress":{"epochs_completed":1,"epochs_requested":50,"metrics":{}}}` once an epoch has been saved. `progress` is null before the first epoch and for inference jobs.
+
+On restart, interrupted running jobs become failed, interrupted cancellations complete, and queued jobs remain eligible to run. Terminal errors use stable codes and private execution logs remain operator-accessible. See the [Python client examples](../client/README.md).
 
 - 401: invalid or missing bearer token; 404: missing or not owned; 409: job not succeeded; 411: bounded Content-Length required; 413: upload limit; 422: invalid configuration; 429: queue capacity reached. Invalid dataset contents fail the asynchronous job, not the initial transport request.
-- No automatic retries for job POSTs, which are not yet idempotent; a client must persist its job ID. Do not blindly resubmit on a transport timeout.
-- No model upload, download, cancel/delete, resume, pagination, callbacks, or webhook delivery in this initial release. These are subsequent contract additions. Store and enforce external retention and storage limits until deletion/quotas are implemented.
+- Supply `Idempotency-Key` on a job submission to make retries safe. Use 1–128 ASCII letters, digits, dots, underscores, tildes or dashes. Reuse the key with identical media and validated configuration to retrieve the original job ID. A changed request with the same key returns 409. Keys are scoped to client ID and job kind and persist until the corresponding job is pruned.
+- The [deployment guide](DEPLOYMENT.md) describes operator-side storage and retention controls.
 - Source URL is provided at `/source` and in the `Link` response header. See `LICENSING.md`.

@@ -1,0 +1,3102 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:849d35d5-0d7c-5f0f-bf5b-4edaa4e22bf7",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "Open YOLO Engine CPU linux/arm64",
+      "version": "0.2.0.dev0",
+      "licenses": [
+        {
+          "expression": "AGPL-3.0-only"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "open-yolo-engine:arm64-runtime-image",
+        "value": "sha256:6c8e129921597392e4cce068428198ecfecea7c37c76a631189f7d8e6d8082d2"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/annotated-doc@0.0.7",
+      "name": "annotated-doc",
+      "version": "0.0.7",
+      "purl": "pkg:pypi/annotated-doc@0.0.7",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/annotated-types@0.8.0",
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "purl": "pkg:pypi/annotated-types@0.8.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/anyio@4.16.0",
+      "name": "anyio",
+      "version": "4.16.0",
+      "purl": "pkg:pypi/anyio@4.16.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/certifi@2026.11.20",
+      "name": "certifi",
+      "version": "2026.11.20",
+      "purl": "pkg:pypi/certifi@2026.11.20",
+      "licenses": [
+        {
+          "license": {
+            "name": "Mozilla Public License 2.0 (MPL 2.0)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/charset-normalizer@3.5.3",
+      "name": "charset-normalizer",
+      "version": "3.5.3",
+      "purl": "pkg:pypi/charset-normalizer@3.5.3"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/click@8.5.1",
+      "name": "click",
+      "version": "8.5.1",
+      "purl": "pkg:pypi/click@8.5.1",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/contourpy@1.4.0",
+      "name": "contourpy",
+      "version": "1.4.0",
+      "purl": "pkg:pypi/contourpy@1.4.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cycler@0.12.1",
+      "name": "cycler",
+      "version": "0.12.1",
+      "purl": "pkg:pypi/cycler@0.12.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fastapi@0.168.0",
+      "name": "fastapi",
+      "version": "0.168.0",
+      "purl": "pkg:pypi/fastapi@0.168.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/filelock@4.5.1",
+      "name": "filelock",
+      "version": "4.5.1",
+      "purl": "pkg:pypi/filelock@4.5.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fonttools@4.69.1",
+      "name": "fonttools",
+      "version": "4.69.1",
+      "purl": "pkg:pypi/fonttools@4.69.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fsspec@2026.9.0",
+      "name": "fsspec",
+      "version": "2026.9.0",
+      "purl": "pkg:pypi/fsspec@2026.9.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/h11@0.16.0",
+      "name": "h11",
+      "version": "0.16.0",
+      "purl": "pkg:pypi/h11@0.16.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpcore@1.0.9",
+      "name": "httpcore",
+      "version": "1.0.9",
+      "purl": "pkg:pypi/httpcore@1.0.9",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpx@0.28.1",
+      "name": "httpx",
+      "version": "0.28.1",
+      "purl": "pkg:pypi/httpx@0.28.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/idna@3.22",
+      "name": "idna",
+      "version": "3.22",
+      "purl": "pkg:pypi/idna@3.22",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/jinja2@3.1.6",
+      "name": "jinja2",
+      "version": "3.1.6",
+      "purl": "pkg:pypi/jinja2@3.1.6",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/kiwisolver@1.5.1",
+      "name": "kiwisolver",
+      "version": "1.5.1",
+      "purl": "pkg:pypi/kiwisolver@1.5.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/markupsafe@3.0.4",
+      "name": "markupsafe",
+      "version": "3.0.4",
+      "purl": "pkg:pypi/markupsafe@3.0.4",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/matplotlib@3.11.2",
+      "name": "matplotlib",
+      "version": "3.11.2",
+      "purl": "pkg:pypi/matplotlib@3.11.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Python Software Foundation License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/mpmath@1.3.0",
+      "name": "mpmath",
+      "version": "1.3.0",
+      "purl": "pkg:pypi/mpmath@1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/networkx@3.7",
+      "name": "networkx",
+      "version": "3.7",
+      "purl": "pkg:pypi/networkx@3.7",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/numpy@2.3.5",
+      "name": "numpy",
+      "version": "2.3.5",
+      "purl": "pkg:pypi/numpy@2.3.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/opencv-python@4.13.0.92",
+      "name": "opencv-python",
+      "version": "4.13.0.92",
+      "purl": "pkg:pypi/opencv-python@4.13.0.92",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache Software License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/opentelemetry-api@1.46.1",
+      "name": "opentelemetry-api",
+      "version": "1.46.1",
+      "purl": "pkg:pypi/opentelemetry-api@1.46.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/packaging@26.4",
+      "name": "packaging",
+      "version": "26.4",
+      "purl": "pkg:pypi/packaging@26.4",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pillow@13.0.0",
+      "name": "pillow",
+      "version": "13.0.0",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "licenses": [
+        {
+          "expression": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/polars@2.2.0",
+      "name": "polars",
+      "version": "2.2.0",
+      "purl": "pkg:pypi/polars@2.2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/polars-runtime-32@2.2.0",
+      "name": "polars-runtime-32",
+      "version": "2.2.0",
+      "purl": "pkg:pypi/polars-runtime-32@2.2.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/psutil@7.2.2",
+      "name": "psutil",
+      "version": "7.2.2",
+      "purl": "pkg:pypi/psutil@7.2.2"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pydantic@2.13.5",
+      "name": "pydantic",
+      "version": "2.13.5",
+      "purl": "pkg:pypi/pydantic@2.13.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pydantic-core@2.46.5",
+      "name": "pydantic-core",
+      "version": "2.46.5",
+      "purl": "pkg:pypi/pydantic-core@2.46.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyparsing@3.3.3",
+      "name": "pyparsing",
+      "version": "3.3.3",
+      "purl": "pkg:pypi/pyparsing@3.3.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-dateutil@4.0.0",
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "purl": "pkg:pypi/python-dateutil@4.0.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/python-multipart@0.0.31",
+      "name": "python-multipart",
+      "version": "0.0.31",
+      "purl": "pkg:pypi/python-multipart@0.0.31",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyyaml@6.0.3",
+      "name": "pyyaml",
+      "version": "6.0.3",
+      "purl": "pkg:pypi/pyyaml@6.0.3",
+      "licenses": [
+        {
+          "license": {
+            "name": "MIT License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/requests@2.34.2",
+      "name": "requests",
+      "version": "2.34.2",
+      "purl": "pkg:pypi/requests@2.34.2",
+      "licenses": [
+        {
+          "license": {
+            "name": "Apache Software License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/scipy@1.18.1",
+      "name": "scipy",
+      "version": "1.18.1",
+      "purl": "pkg:pypi/scipy@1.18.1",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/setuptools@84.2.1",
+      "name": "setuptools",
+      "version": "84.2.1",
+      "purl": "pkg:pypi/setuptools@84.2.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/starlette@1.10.0",
+      "name": "starlette",
+      "version": "1.10.0",
+      "purl": "pkg:pypi/starlette@1.10.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/sympy@1.14.0",
+      "name": "sympy",
+      "version": "1.14.0",
+      "purl": "pkg:pypi/sympy@1.14.0",
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/torch@2.13.0%2Bcpu",
+      "name": "torch",
+      "version": "2.13.0+cpu",
+      "purl": "pkg:pypi/torch@2.13.0%2Bcpu",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/torchvision@0.28.0%2Bcpu",
+      "name": "torchvision",
+      "version": "0.28.0+cpu",
+      "purl": "pkg:pypi/torchvision@0.28.0%2Bcpu"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "licenses": [
+        {
+          "expression": "PSF-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-inspection@0.4.5",
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "purl": "pkg:pypi/typing-inspection@0.4.5",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tzdata@2026.6",
+      "name": "tzdata",
+      "version": "2026.6",
+      "purl": "pkg:pypi/tzdata@2026.6"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ultralytics@8.3.235",
+      "name": "ultralytics",
+      "version": "8.3.235",
+      "purl": "pkg:pypi/ultralytics@8.3.235",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU Affero General Public License v3 or later (AGPLv3+)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/ultralytics-thop@2.2.5",
+      "name": "ultralytics-thop",
+      "version": "2.2.5",
+      "purl": "pkg:pypi/ultralytics-thop@2.2.5",
+      "licenses": [
+        {
+          "license": {
+            "name": "GNU Affero General Public License v3 or later (AGPLv3+)"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/urllib3@2.8.0",
+      "name": "urllib3",
+      "version": "2.8.0",
+      "purl": "pkg:pypi/urllib3@2.8.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/uvicorn@0.48.0",
+      "name": "uvicorn",
+      "version": "0.48.0",
+      "purl": "pkg:pypi/uvicorn@0.48.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/adduser@3.134?distro=debian-12",
+      "name": "adduser",
+      "version": "3.134",
+      "purl": "pkg:deb/debian/adduser@3.134?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "adduser"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.134"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/apt@2.6.2?distro=debian-12",
+      "name": "apt",
+      "version": "2.6.2",
+      "purl": "pkg:deb/debian/apt@2.6.2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "apt"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.6.2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/base-files@12.4%2Bdeb12u15?distro=debian-12",
+      "name": "base-files",
+      "version": "12.4+deb12u15",
+      "purl": "pkg:deb/debian/base-files@12.4%2Bdeb12u15?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "base-files"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "12.4+deb12u15"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/base-passwd@3.6.1?distro=debian-12",
+      "name": "base-passwd",
+      "version": "3.6.1",
+      "purl": "pkg:deb/debian/base-passwd@3.6.1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "base-passwd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.6.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/bash@5.2.15-2%2Bb13?distro=debian-12",
+      "name": "bash",
+      "version": "5.2.15-2+b13",
+      "purl": "pkg:deb/debian/bash@5.2.15-2%2Bb13?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "bash"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "5.2.15-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/bsdutils@1%3A2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "name": "bsdutils",
+      "version": "1:2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/bsdutils@1%3A2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/ca-certificates@20250419~deb12u2?distro=debian-12",
+      "name": "ca-certificates",
+      "version": "20250419~deb12u2",
+      "purl": "pkg:deb/debian/ca-certificates@20250419~deb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "ca-certificates"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "20250419~deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/coreutils@9.1-1?distro=debian-12",
+      "name": "coreutils",
+      "version": "9.1-1",
+      "purl": "pkg:deb/debian/coreutils@9.1-1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "coreutils"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "9.1-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/dash@0.5.12-2?distro=debian-12",
+      "name": "dash",
+      "version": "0.5.12-2",
+      "purl": "pkg:deb/debian/dash@0.5.12-2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "dash"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "0.5.12-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/debconf@1.5.82?distro=debian-12",
+      "name": "debconf",
+      "version": "1.5.82",
+      "purl": "pkg:deb/debian/debconf@1.5.82?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "debconf"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.5.82"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/debian-archive-keyring@2023.3%2Bdeb12u2?distro=debian-12",
+      "name": "debian-archive-keyring",
+      "version": "2023.3+deb12u2",
+      "purl": "pkg:deb/debian/debian-archive-keyring@2023.3%2Bdeb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "debian-archive-keyring"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2023.3+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/debianutils@5.7-0.5~deb12u1?distro=debian-12",
+      "name": "debianutils",
+      "version": "5.7-0.5~deb12u1",
+      "purl": "pkg:deb/debian/debianutils@5.7-0.5~deb12u1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "debianutils"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "5.7-0.5~deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/diffutils@1%3A3.8-4?distro=debian-12",
+      "name": "diffutils",
+      "version": "1:3.8-4",
+      "purl": "pkg:deb/debian/diffutils@1%3A3.8-4?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "diffutils"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:3.8-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/dpkg@1.21.23?distro=debian-12",
+      "name": "dpkg",
+      "version": "1.21.23",
+      "purl": "pkg:deb/debian/dpkg@1.21.23?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "dpkg"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.21.23"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/e2fsprogs@1.47.0-2%2Bb2?distro=debian-12",
+      "name": "e2fsprogs",
+      "version": "1.47.0-2+b2",
+      "purl": "pkg:deb/debian/e2fsprogs@1.47.0-2%2Bb2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "e2fsprogs"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.47.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/findutils@4.9.0-4?distro=debian-12",
+      "name": "findutils",
+      "version": "4.9.0-4",
+      "purl": "pkg:deb/debian/findutils@4.9.0-4?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "findutils"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "4.9.0-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/gcc-12-base@12.2.0-14%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "name": "gcc-12-base",
+      "version": "12.2.0-14+deb12u1",
+      "purl": "pkg:deb/debian/gcc-12-base@12.2.0-14%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gcc-12"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "12.2.0-14+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/gpgv@2.2.40-1.1%2Bdeb12u2?distro=debian-12",
+      "name": "gpgv",
+      "version": "2.2.40-1.1+deb12u2",
+      "purl": "pkg:deb/debian/gpgv@2.2.40-1.1%2Bdeb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gnupg2"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.2.40-1.1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/grep@3.8-5?distro=debian-12",
+      "name": "grep",
+      "version": "3.8-5",
+      "purl": "pkg:deb/debian/grep@3.8-5?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "grep"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.8-5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/gzip@1.12-1?distro=debian-12",
+      "name": "gzip",
+      "version": "1.12-1",
+      "purl": "pkg:deb/debian/gzip@1.12-1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gzip"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.12-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/hostname@3.23%2Bnmu1?distro=debian-12",
+      "name": "hostname",
+      "version": "3.23+nmu1",
+      "purl": "pkg:deb/debian/hostname@3.23%2Bnmu1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "hostname"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.23+nmu1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/init-system-helpers@1.65.2%2Bdeb12u1?distro=debian-12",
+      "name": "init-system-helpers",
+      "version": "1.65.2+deb12u1",
+      "purl": "pkg:deb/debian/init-system-helpers@1.65.2%2Bdeb12u1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "init-system-helpers"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.65.2+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libacl1@2.3.1-3?distro=debian-12&arch=arm64",
+      "name": "libacl1",
+      "version": "2.3.1-3",
+      "purl": "pkg:deb/debian/libacl1@2.3.1-3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "acl"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.3.1-3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libapt-pkg6.0@2.6.2?distro=debian-12&arch=arm64",
+      "name": "libapt-pkg6.0",
+      "version": "2.6.2",
+      "purl": "pkg:deb/debian/libapt-pkg6.0@2.6.2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "apt"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.6.2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libattr1@1%3A2.5.1-4?distro=debian-12&arch=arm64",
+      "name": "libattr1",
+      "version": "1:2.5.1-4",
+      "purl": "pkg:deb/debian/libattr1@1%3A2.5.1-4?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "attr"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:2.5.1-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libaudit-common@1%3A3.0.9-1?distro=debian-12",
+      "name": "libaudit-common",
+      "version": "1:3.0.9-1",
+      "purl": "pkg:deb/debian/libaudit-common@1%3A3.0.9-1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "audit"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:3.0.9-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libaudit1@1%3A3.0.9-1?distro=debian-12&arch=arm64",
+      "name": "libaudit1",
+      "version": "1:3.0.9-1",
+      "purl": "pkg:deb/debian/libaudit1@1%3A3.0.9-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "audit"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:3.0.9-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libblkid1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "name": "libblkid1",
+      "version": "2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/libblkid1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libbsd0@0.11.7-2?distro=debian-12&arch=arm64",
+      "name": "libbsd0",
+      "version": "0.11.7-2",
+      "purl": "pkg:deb/debian/libbsd0@0.11.7-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libbsd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "0.11.7-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libbz2-1.0@1.0.8-5%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libbz2-1.0",
+      "version": "1.0.8-5+b1",
+      "purl": "pkg:deb/debian/libbz2-1.0@1.0.8-5%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "bzip2"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.0.8-5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libc-bin@2.36-9%2Bdeb12u14?distro=debian-12",
+      "name": "libc-bin",
+      "version": "2.36-9+deb12u14",
+      "purl": "pkg:deb/debian/libc-bin@2.36-9%2Bdeb12u14?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "glibc"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.36-9+deb12u14"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libc6@2.36-9%2Bdeb12u14?distro=debian-12&arch=arm64",
+      "name": "libc6",
+      "version": "2.36-9+deb12u14",
+      "purl": "pkg:deb/debian/libc6@2.36-9%2Bdeb12u14?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "glibc"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.36-9+deb12u14"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libcap-ng0@0.8.3-1%2Bb3?distro=debian-12&arch=arm64",
+      "name": "libcap-ng0",
+      "version": "0.8.3-1+b3",
+      "purl": "pkg:deb/debian/libcap-ng0@0.8.3-1%2Bb3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libcap-ng"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "0.8.3-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libcap2@1%3A2.66-4%2Bdeb12u3%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libcap2",
+      "version": "1:2.66-4+deb12u3+b1",
+      "purl": "pkg:deb/debian/libcap2@1%3A2.66-4%2Bdeb12u3%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libcap2"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:2.66-4+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libcom-err2@1.47.0-2%2Bb2?distro=debian-12&arch=arm64",
+      "name": "libcom-err2",
+      "version": "1.47.0-2+b2",
+      "purl": "pkg:deb/debian/libcom-err2@1.47.0-2%2Bb2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "e2fsprogs"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.47.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libcrypt1@1%3A4.4.33-2?distro=debian-12&arch=arm64",
+      "name": "libcrypt1",
+      "version": "1:4.4.33-2",
+      "purl": "pkg:deb/debian/libcrypt1@1%3A4.4.33-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcrypt"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:4.4.33-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libdb5.3@5.3.28%2Bdfsg2-1?distro=debian-12&arch=arm64",
+      "name": "libdb5.3",
+      "version": "5.3.28+dfsg2-1",
+      "purl": "pkg:deb/debian/libdb5.3@5.3.28%2Bdfsg2-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "db5.3"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "5.3.28+dfsg2-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libdebconfclient0@0.270?distro=debian-12&arch=arm64",
+      "name": "libdebconfclient0",
+      "version": "0.270",
+      "purl": "pkg:deb/debian/libdebconfclient0@0.270?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "cdebconf"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "0.270"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libdrm-amdgpu1@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libdrm-amdgpu1",
+      "version": "2.4.114-1+b1",
+      "purl": "pkg:deb/debian/libdrm-amdgpu1@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libdrm"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.4.114-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libdrm-common@2.4.114-1?distro=debian-12",
+      "name": "libdrm-common",
+      "version": "2.4.114-1",
+      "purl": "pkg:deb/debian/libdrm-common@2.4.114-1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libdrm"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.4.114-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libdrm-nouveau2@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libdrm-nouveau2",
+      "version": "2.4.114-1+b1",
+      "purl": "pkg:deb/debian/libdrm-nouveau2@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libdrm"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.4.114-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libdrm-radeon1@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libdrm-radeon1",
+      "version": "2.4.114-1+b1",
+      "purl": "pkg:deb/debian/libdrm-radeon1@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libdrm"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.4.114-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libdrm2@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libdrm2",
+      "version": "2.4.114-1+b1",
+      "purl": "pkg:deb/debian/libdrm2@2.4.114-1%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libdrm"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.4.114-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libedit2@3.1-20221030-2?distro=debian-12&arch=arm64",
+      "name": "libedit2",
+      "version": "3.1-20221030-2",
+      "purl": "pkg:deb/debian/libedit2@3.1-20221030-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libedit"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.1-20221030-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libelf1@0.188-2.1?distro=debian-12&arch=arm64",
+      "name": "libelf1",
+      "version": "0.188-2.1",
+      "purl": "pkg:deb/debian/libelf1@0.188-2.1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "elfutils"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "0.188-2.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libexpat1@2.5.0-1%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "name": "libexpat1",
+      "version": "2.5.0-1+deb12u5",
+      "purl": "pkg:deb/debian/libexpat1@2.5.0-1%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "expat"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.5.0-1+deb12u5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libext2fs2@1.47.0-2%2Bb2?distro=debian-12&arch=arm64",
+      "name": "libext2fs2",
+      "version": "1.47.0-2+b2",
+      "purl": "pkg:deb/debian/libext2fs2@1.47.0-2%2Bb2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "e2fsprogs"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.47.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libffi8@3.4.4-1?distro=debian-12&arch=arm64",
+      "name": "libffi8",
+      "version": "3.4.4-1",
+      "purl": "pkg:deb/debian/libffi8@3.4.4-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libffi"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.4.4-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgcc-s1@12.2.0-14%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "name": "libgcc-s1",
+      "version": "12.2.0-14+deb12u1",
+      "purl": "pkg:deb/debian/libgcc-s1@12.2.0-14%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gcc-12"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "12.2.0-14+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgcrypt20@1.10.1-3%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "name": "libgcrypt20",
+      "version": "1.10.1-3+deb12u1",
+      "purl": "pkg:deb/debian/libgcrypt20@1.10.1-3%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libgcrypt20"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.10.1-3+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgdbm6@1.23-3?distro=debian-12&arch=arm64",
+      "name": "libgdbm6",
+      "version": "1.23-3",
+      "purl": "pkg:deb/debian/libgdbm6@1.23-3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gdbm"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.23-3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgl1@1.6.0-1?distro=debian-12&arch=arm64",
+      "name": "libgl1",
+      "version": "1.6.0-1",
+      "purl": "pkg:deb/debian/libgl1@1.6.0-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libglvnd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.6.0-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgl1-mesa-dri@22.3.6-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libgl1-mesa-dri",
+      "version": "22.3.6-1+deb12u2",
+      "purl": "pkg:deb/debian/libgl1-mesa-dri@22.3.6-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "mesa"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "22.3.6-1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libglapi-mesa@22.3.6-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libglapi-mesa",
+      "version": "22.3.6-1+deb12u2",
+      "purl": "pkg:deb/debian/libglapi-mesa@22.3.6-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "mesa"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "22.3.6-1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libglib2.0-0@2.74.6-2%2Bdeb12u9?distro=debian-12&arch=arm64",
+      "name": "libglib2.0-0",
+      "version": "2.74.6-2+deb12u9",
+      "purl": "pkg:deb/debian/libglib2.0-0@2.74.6-2%2Bdeb12u9?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "glib2.0"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.74.6-2+deb12u9"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libglvnd0@1.6.0-1?distro=debian-12&arch=arm64",
+      "name": "libglvnd0",
+      "version": "1.6.0-1",
+      "purl": "pkg:deb/debian/libglvnd0@1.6.0-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libglvnd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.6.0-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libglx-mesa0@22.3.6-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libglx-mesa0",
+      "version": "22.3.6-1+deb12u2",
+      "purl": "pkg:deb/debian/libglx-mesa0@22.3.6-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "mesa"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "22.3.6-1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libglx0@1.6.0-1?distro=debian-12&arch=arm64",
+      "name": "libglx0",
+      "version": "1.6.0-1",
+      "purl": "pkg:deb/debian/libglx0@1.6.0-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libglvnd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.6.0-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgmp10@2%3A6.2.1%2Bdfsg1-1.1?distro=debian-12&arch=arm64",
+      "name": "libgmp10",
+      "version": "2:6.2.1+dfsg1-1.1",
+      "purl": "pkg:deb/debian/libgmp10@2%3A6.2.1%2Bdfsg1-1.1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gmp"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2:6.2.1+dfsg1-1.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgnutls30@3.7.9-2%2Bdeb12u7?distro=debian-12&arch=arm64",
+      "name": "libgnutls30",
+      "version": "3.7.9-2+deb12u7",
+      "purl": "pkg:deb/debian/libgnutls30@3.7.9-2%2Bdeb12u7?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gnutls28"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.7.9-2+deb12u7"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgpg-error0@1.46-1?distro=debian-12&arch=arm64",
+      "name": "libgpg-error0",
+      "version": "1.46-1",
+      "purl": "pkg:deb/debian/libgpg-error0@1.46-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libgpg-error"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.46-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libgssapi-krb5-2@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "name": "libgssapi-krb5-2",
+      "version": "1.20.1-2+deb12u5",
+      "purl": "pkg:deb/debian/libgssapi-krb5-2@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "krb5"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.20.1-2+deb12u5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libhogweed6@3.8.1-2?distro=debian-12&arch=arm64",
+      "name": "libhogweed6",
+      "version": "3.8.1-2",
+      "purl": "pkg:deb/debian/libhogweed6@3.8.1-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "nettle"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.8.1-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libicu72@72.1-3%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "name": "libicu72",
+      "version": "72.1-3+deb12u1",
+      "purl": "pkg:deb/debian/libicu72@72.1-3%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "icu"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "72.1-3+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libidn2-0@2.3.3-1%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libidn2-0",
+      "version": "2.3.3-1+b1",
+      "purl": "pkg:deb/debian/libidn2-0@2.3.3-1%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libidn2"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.3.3-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libk5crypto3@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "name": "libk5crypto3",
+      "version": "1.20.1-2+deb12u5",
+      "purl": "pkg:deb/debian/libk5crypto3@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "krb5"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.20.1-2+deb12u5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libkeyutils1@1.6.3-2?distro=debian-12&arch=arm64",
+      "name": "libkeyutils1",
+      "version": "1.6.3-2",
+      "purl": "pkg:deb/debian/libkeyutils1@1.6.3-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "keyutils"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.6.3-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libkrb5-3@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "name": "libkrb5-3",
+      "version": "1.20.1-2+deb12u5",
+      "purl": "pkg:deb/debian/libkrb5-3@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "krb5"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.20.1-2+deb12u5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libkrb5support0@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "name": "libkrb5support0",
+      "version": "1.20.1-2+deb12u5",
+      "purl": "pkg:deb/debian/libkrb5support0@1.20.1-2%2Bdeb12u5?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "krb5"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.20.1-2+deb12u5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libllvm15@1%3A15.0.6-4%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libllvm15",
+      "version": "1:15.0.6-4+b1",
+      "purl": "pkg:deb/debian/libllvm15@1%3A15.0.6-4%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "llvm-toolchain-15"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:15.0.6-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/liblz4-1@1.9.4-1?distro=debian-12&arch=arm64",
+      "name": "liblz4-1",
+      "version": "1.9.4-1",
+      "purl": "pkg:deb/debian/liblz4-1@1.9.4-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "lz4"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.9.4-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/liblzma5@5.4.1-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "liblzma5",
+      "version": "5.4.1-1+deb12u2",
+      "purl": "pkg:deb/debian/liblzma5@5.4.1-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "xz-utils"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "5.4.1-1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libmd0@1.0.4-2?distro=debian-12&arch=arm64",
+      "name": "libmd0",
+      "version": "1.0.4-2",
+      "purl": "pkg:deb/debian/libmd0@1.0.4-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libmd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.0.4-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libmount1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "name": "libmount1",
+      "version": "2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/libmount1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libncursesw6@6.4-4?distro=debian-12&arch=arm64",
+      "name": "libncursesw6",
+      "version": "6.4-4",
+      "purl": "pkg:deb/debian/libncursesw6@6.4-4?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "ncurses"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "6.4-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libnettle8@3.8.1-2?distro=debian-12&arch=arm64",
+      "name": "libnettle8",
+      "version": "3.8.1-2",
+      "purl": "pkg:deb/debian/libnettle8@3.8.1-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "nettle"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.8.1-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libnsl2@1.3.0-2?distro=debian-12&arch=arm64",
+      "name": "libnsl2",
+      "version": "1.3.0-2",
+      "purl": "pkg:deb/debian/libnsl2@1.3.0-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libnsl"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.3.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libp11-kit0@0.24.1-2?distro=debian-12&arch=arm64",
+      "name": "libp11-kit0",
+      "version": "0.24.1-2",
+      "purl": "pkg:deb/debian/libp11-kit0@0.24.1-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "p11-kit"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "0.24.1-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libpam-modules@1.5.2-6%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libpam-modules",
+      "version": "1.5.2-6+deb12u2",
+      "purl": "pkg:deb/debian/libpam-modules@1.5.2-6%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "pam"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.5.2-6+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libpam-modules-bin@1.5.2-6%2Bdeb12u2?distro=debian-12",
+      "name": "libpam-modules-bin",
+      "version": "1.5.2-6+deb12u2",
+      "purl": "pkg:deb/debian/libpam-modules-bin@1.5.2-6%2Bdeb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "pam"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.5.2-6+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libpam-runtime@1.5.2-6%2Bdeb12u2?distro=debian-12",
+      "name": "libpam-runtime",
+      "version": "1.5.2-6+deb12u2",
+      "purl": "pkg:deb/debian/libpam-runtime@1.5.2-6%2Bdeb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "pam"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.5.2-6+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libpam0g@1.5.2-6%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libpam0g",
+      "version": "1.5.2-6+deb12u2",
+      "purl": "pkg:deb/debian/libpam0g@1.5.2-6%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "pam"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.5.2-6+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libpcre2-8-0@10.42-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libpcre2-8-0",
+      "version": "10.42-1+deb12u2",
+      "purl": "pkg:deb/debian/libpcre2-8-0@10.42-1%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "pcre2"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "10.42-1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libreadline8@8.2-1.3?distro=debian-12&arch=arm64",
+      "name": "libreadline8",
+      "version": "8.2-1.3",
+      "purl": "pkg:deb/debian/libreadline8@8.2-1.3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "readline"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "8.2-1.3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libseccomp2@2.5.4-1%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "name": "libseccomp2",
+      "version": "2.5.4-1+deb12u1",
+      "purl": "pkg:deb/debian/libseccomp2@2.5.4-1%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libseccomp"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.5.4-1+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libselinux1@3.4-1%2Bb6?distro=debian-12&arch=arm64",
+      "name": "libselinux1",
+      "version": "3.4-1+b6",
+      "purl": "pkg:deb/debian/libselinux1@3.4-1%2Bb6?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libselinux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.4-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsemanage-common@3.4-1?distro=debian-12",
+      "name": "libsemanage-common",
+      "version": "3.4-1",
+      "purl": "pkg:deb/debian/libsemanage-common@3.4-1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libsemanage"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.4-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsemanage2@3.4-1%2Bb5?distro=debian-12&arch=arm64",
+      "name": "libsemanage2",
+      "version": "3.4-1+b5",
+      "purl": "pkg:deb/debian/libsemanage2@3.4-1%2Bb5?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libsemanage"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.4-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsensors-config@1%3A3.6.0-7.1?distro=debian-12",
+      "name": "libsensors-config",
+      "version": "1:3.6.0-7.1",
+      "purl": "pkg:deb/debian/libsensors-config@1%3A3.6.0-7.1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "lm-sensors"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:3.6.0-7.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsensors5@1%3A3.6.0-7.1?distro=debian-12&arch=arm64",
+      "name": "libsensors5",
+      "version": "1:3.6.0-7.1",
+      "purl": "pkg:deb/debian/libsensors5@1%3A3.6.0-7.1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "lm-sensors"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:3.6.0-7.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsepol2@3.4-2.1?distro=debian-12&arch=arm64",
+      "name": "libsepol2",
+      "version": "3.4-2.1",
+      "purl": "pkg:deb/debian/libsepol2@3.4-2.1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libsepol"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.4-2.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsmartcols1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "name": "libsmartcols1",
+      "version": "2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/libsmartcols1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsqlite3-0@3.40.1-2%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libsqlite3-0",
+      "version": "3.40.1-2+deb12u2",
+      "purl": "pkg:deb/debian/libsqlite3-0@3.40.1-2%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "sqlite3"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.40.1-2+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libss2@1.47.0-2%2Bb2?distro=debian-12&arch=arm64",
+      "name": "libss2",
+      "version": "1.47.0-2+b2",
+      "purl": "pkg:deb/debian/libss2@1.47.0-2%2Bb2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "e2fsprogs"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.47.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libssl3@3.0.22-1~deb12u2?distro=debian-12&arch=arm64",
+      "name": "libssl3",
+      "version": "3.0.22-1~deb12u2",
+      "purl": "pkg:deb/debian/libssl3@3.0.22-1~deb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "openssl"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.0.22-1~deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libstdc++6@12.2.0-14%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "name": "libstdc++6",
+      "version": "12.2.0-14+deb12u1",
+      "purl": "pkg:deb/debian/libstdc++6@12.2.0-14%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "gcc-12"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "12.2.0-14+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libsystemd0@252.39-1~deb12u2?distro=debian-12&arch=arm64",
+      "name": "libsystemd0",
+      "version": "252.39-1~deb12u2",
+      "purl": "pkg:deb/debian/libsystemd0@252.39-1~deb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "systemd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "252.39-1~deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libtasn1-6@4.19.0-2%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "name": "libtasn1-6",
+      "version": "4.19.0-2+deb12u1",
+      "purl": "pkg:deb/debian/libtasn1-6@4.19.0-2%2Bdeb12u1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libtasn1-6"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "4.19.0-2+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libtinfo6@6.4-4?distro=debian-12&arch=arm64",
+      "name": "libtinfo6",
+      "version": "6.4-4",
+      "purl": "pkg:deb/debian/libtinfo6@6.4-4?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "ncurses"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "6.4-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libtirpc-common@1.3.3%2Bds-1?distro=debian-12",
+      "name": "libtirpc-common",
+      "version": "1.3.3+ds-1",
+      "purl": "pkg:deb/debian/libtirpc-common@1.3.3%2Bds-1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libtirpc"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.3.3+ds-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libtirpc3@1.3.3%2Bds-1?distro=debian-12&arch=arm64",
+      "name": "libtirpc3",
+      "version": "1.3.3+ds-1",
+      "purl": "pkg:deb/debian/libtirpc3@1.3.3%2Bds-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libtirpc"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.3.3+ds-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libudev1@252.39-1~deb12u2?distro=debian-12&arch=arm64",
+      "name": "libudev1",
+      "version": "252.39-1~deb12u2",
+      "purl": "pkg:deb/debian/libudev1@252.39-1~deb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "systemd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "252.39-1~deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libunistring2@1.0-2?distro=debian-12&arch=arm64",
+      "name": "libunistring2",
+      "version": "1.0-2",
+      "purl": "pkg:deb/debian/libunistring2@1.0-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libunistring"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libuuid1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "name": "libuuid1",
+      "version": "2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/libuuid1@2.38.1-5%2Bdeb12u3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libx11-6@2%3A1.8.4-2%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libx11-6",
+      "version": "2:1.8.4-2+deb12u2",
+      "purl": "pkg:deb/debian/libx11-6@2%3A1.8.4-2%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libx11"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2:1.8.4-2+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libx11-data@2%3A1.8.4-2%2Bdeb12u2?distro=debian-12",
+      "name": "libx11-data",
+      "version": "2:1.8.4-2+deb12u2",
+      "purl": "pkg:deb/debian/libx11-data@2%3A1.8.4-2%2Bdeb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libx11"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2:1.8.4-2+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libx11-xcb1@2%3A1.8.4-2%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "name": "libx11-xcb1",
+      "version": "2:1.8.4-2+deb12u2",
+      "purl": "pkg:deb/debian/libx11-xcb1@2%3A1.8.4-2%2Bdeb12u2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libx11"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2:1.8.4-2+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxau6@1%3A1.0.9-1?distro=debian-12&arch=arm64",
+      "name": "libxau6",
+      "version": "1:1.0.9-1",
+      "purl": "pkg:deb/debian/libxau6@1%3A1.0.9-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxau"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:1.0.9-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-dri2-0@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-dri2-0",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-dri2-0@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-dri3-0@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-dri3-0",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-dri3-0@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-glx0@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-glx0",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-glx0@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-present0@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-present0",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-present0@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-randr0@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-randr0",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-randr0@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-shm0@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-shm0",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-shm0@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-sync1@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-sync1",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-sync1@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb-xfixes0@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb-xfixes0",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb-xfixes0@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxcb1@1.15-1?distro=debian-12&arch=arm64",
+      "name": "libxcb1",
+      "version": "1.15-1",
+      "purl": "pkg:deb/debian/libxcb1@1.15-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxcb"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.15-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxdmcp6@1%3A1.1.2-3?distro=debian-12&arch=arm64",
+      "name": "libxdmcp6",
+      "version": "1:1.1.2-3",
+      "purl": "pkg:deb/debian/libxdmcp6@1%3A1.1.2-3?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxdmcp"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:1.1.2-3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxext6@2%3A1.3.4-1%2Bb1?distro=debian-12&arch=arm64",
+      "name": "libxext6",
+      "version": "2:1.3.4-1+b1",
+      "purl": "pkg:deb/debian/libxext6@2%3A1.3.4-1%2Bb1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxext"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2:1.3.4-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxfixes3@1%3A6.0.0-2?distro=debian-12&arch=arm64",
+      "name": "libxfixes3",
+      "version": "1:6.0.0-2",
+      "purl": "pkg:deb/debian/libxfixes3@1%3A6.0.0-2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxfixes"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:6.0.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxml2@2.9.14%2Bdfsg-1.3~deb12u6?distro=debian-12&arch=arm64",
+      "name": "libxml2",
+      "version": "2.9.14+dfsg-1.3~deb12u6",
+      "purl": "pkg:deb/debian/libxml2@2.9.14%2Bdfsg-1.3~deb12u6?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxml2"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.9.14+dfsg-1.3~deb12u6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxshmfence1@1.3-1?distro=debian-12&arch=arm64",
+      "name": "libxshmfence1",
+      "version": "1.3-1",
+      "purl": "pkg:deb/debian/libxshmfence1@1.3-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxshmfence"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.3-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxxf86vm1@1%3A1.1.4-1%2Bb2?distro=debian-12&arch=arm64",
+      "name": "libxxf86vm1",
+      "version": "1:1.1.4-1+b2",
+      "purl": "pkg:deb/debian/libxxf86vm1@1%3A1.1.4-1%2Bb2?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libxxf86vm"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:1.1.4-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libxxhash0@0.8.1-1?distro=debian-12&arch=arm64",
+      "name": "libxxhash0",
+      "version": "0.8.1-1",
+      "purl": "pkg:deb/debian/libxxhash0@0.8.1-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "xxhash"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "0.8.1-1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libz3-4@4.8.12-3.1?distro=debian-12&arch=arm64",
+      "name": "libz3-4",
+      "version": "4.8.12-3.1",
+      "purl": "pkg:deb/debian/libz3-4@4.8.12-3.1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "z3"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "4.8.12-3.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/libzstd1@1.5.4%2Bdfsg2-5?distro=debian-12&arch=arm64",
+      "name": "libzstd1",
+      "version": "1.5.4+dfsg2-5",
+      "purl": "pkg:deb/debian/libzstd1@1.5.4%2Bdfsg2-5?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "libzstd"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.5.4+dfsg2-5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/login@1%3A4.13%2Bdfsg1-1%2Bdeb12u2?distro=debian-12",
+      "name": "login",
+      "version": "1:4.13+dfsg1-1+deb12u2",
+      "purl": "pkg:deb/debian/login@1%3A4.13%2Bdfsg1-1%2Bdeb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "shadow"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:4.13+dfsg1-1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/logsave@1.47.0-2%2Bb2?distro=debian-12",
+      "name": "logsave",
+      "version": "1.47.0-2+b2",
+      "purl": "pkg:deb/debian/logsave@1.47.0-2%2Bb2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "e2fsprogs"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.47.0-2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/mawk@1.3.4.20200120-3.1?distro=debian-12",
+      "name": "mawk",
+      "version": "1.3.4.20200120-3.1",
+      "purl": "pkg:deb/debian/mawk@1.3.4.20200120-3.1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "mawk"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.3.4.20200120-3.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/mount@2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "name": "mount",
+      "version": "2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/mount@2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/ncurses-base@6.4-4?distro=debian-12",
+      "name": "ncurses-base",
+      "version": "6.4-4",
+      "purl": "pkg:deb/debian/ncurses-base@6.4-4?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "ncurses"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "6.4-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/ncurses-bin@6.4-4?distro=debian-12",
+      "name": "ncurses-bin",
+      "version": "6.4-4",
+      "purl": "pkg:deb/debian/ncurses-bin@6.4-4?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "ncurses"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "6.4-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/netbase@6.4?distro=debian-12",
+      "name": "netbase",
+      "version": "6.4",
+      "purl": "pkg:deb/debian/netbase@6.4?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "netbase"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "6.4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/openssl@3.0.22-1~deb12u2?distro=debian-12",
+      "name": "openssl",
+      "version": "3.0.22-1~deb12u2",
+      "purl": "pkg:deb/debian/openssl@3.0.22-1~deb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "openssl"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.0.22-1~deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/passwd@1%3A4.13%2Bdfsg1-1%2Bdeb12u2?distro=debian-12",
+      "name": "passwd",
+      "version": "1:4.13+dfsg1-1+deb12u2",
+      "purl": "pkg:deb/debian/passwd@1%3A4.13%2Bdfsg1-1%2Bdeb12u2?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "shadow"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:4.13+dfsg1-1+deb12u2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/perl-base@5.36.0-7%2Bdeb12u4?distro=debian-12",
+      "name": "perl-base",
+      "version": "5.36.0-7+deb12u4",
+      "purl": "pkg:deb/debian/perl-base@5.36.0-7%2Bdeb12u4?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "perl"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "5.36.0-7+deb12u4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/readline-common@8.2-1.3?distro=debian-12",
+      "name": "readline-common",
+      "version": "8.2-1.3",
+      "purl": "pkg:deb/debian/readline-common@8.2-1.3?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "readline"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "8.2-1.3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/sed@4.9-1%2Bdeb12u1?distro=debian-12",
+      "name": "sed",
+      "version": "4.9-1+deb12u1",
+      "purl": "pkg:deb/debian/sed@4.9-1%2Bdeb12u1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "sed"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "4.9-1+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/sysvinit-utils@3.06-4?distro=debian-12",
+      "name": "sysvinit-utils",
+      "version": "3.06-4",
+      "purl": "pkg:deb/debian/sysvinit-utils@3.06-4?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "sysvinit"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "3.06-4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/tar@1.34%2Bdfsg-1.2%2Bdeb12u1?distro=debian-12",
+      "name": "tar",
+      "version": "1.34+dfsg-1.2+deb12u1",
+      "purl": "pkg:deb/debian/tar@1.34%2Bdfsg-1.2%2Bdeb12u1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "tar"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1.34+dfsg-1.2+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/tzdata@2026f-0%2Bdeb12u1?distro=debian-12",
+      "name": "tzdata",
+      "version": "2026f-0+deb12u1",
+      "purl": "pkg:deb/debian/tzdata@2026f-0%2Bdeb12u1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "tzdata"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2026f-0+deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/usr-is-merged@37~deb12u1?distro=debian-12",
+      "name": "usr-is-merged",
+      "version": "37~deb12u1",
+      "purl": "pkg:deb/debian/usr-is-merged@37~deb12u1?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "usrmerge"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "37~deb12u1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/util-linux@2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "name": "util-linux",
+      "version": "2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/util-linux@2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/util-linux-extra@2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "name": "util-linux-extra",
+      "version": "2.38.1-5+deb12u3",
+      "purl": "pkg:deb/debian/util-linux-extra@2.38.1-5%2Bdeb12u3?distro=debian-12",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "util-linux"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "2.38.1-5+deb12u3"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:deb/debian/zlib1g@1%3A1.2.13.dfsg-1?distro=debian-12&arch=arm64",
+      "name": "zlib1g",
+      "version": "1:1.2.13.dfsg-1",
+      "purl": "pkg:deb/debian/zlib1g@1%3A1.2.13.dfsg-1?distro=debian-12&arch=arm64",
+      "properties": [
+        {
+          "name": "debian:sourcePackage",
+          "value": "zlib"
+        },
+        {
+          "name": "debian:sourceVersion",
+          "value": "1:1.2.13.dfsg-1"
+        }
+      ]
+    }
+  ]
+}

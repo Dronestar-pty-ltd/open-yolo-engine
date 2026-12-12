@@ -1,83 +1,1568 @@
 {
-  "openapi": "3.1.0",
+  "components": {
+    "schemas": {
+      "APIError": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "APIError",
+        "type": "object"
+      },
+      "Augmentation": {
+        "additionalProperties": false,
+        "properties": {
+          "horizontal_flip": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Horizontal Flip",
+            "type": "number"
+          },
+          "mosaic": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Mosaic",
+            "type": "number"
+          },
+          "scale": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Scale",
+            "type": "number"
+          },
+          "translate": {
+            "default": 0.1,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Translate",
+            "type": "number"
+          },
+          "vertical_flip": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Vertical Flip",
+            "type": "number"
+          }
+        },
+        "title": "Augmentation",
+        "type": "object"
+      },
+      "Body_predict_v1_inference_jobs_post": {
+        "properties": {
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "media": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "Media",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config",
+          "media"
+        ],
+        "title": "Body_predict_v1_inference_jobs_post",
+        "type": "object"
+      },
+      "Body_train_v1_training_jobs_post": {
+        "properties": {
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "dataset": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "Dataset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config",
+          "dataset"
+        ],
+        "title": "Body_train_v1_training_jobs_post",
+        "type": "object"
+      },
+      "BoundingBox": {
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "title": "BoundingBox",
+        "type": "object"
+      },
+      "Detection": {
+        "properties": {
+          "bbox": {
+            "$ref": "#/components/schemas/BoundingBox"
+          },
+          "class_id": {
+            "title": "Class Id",
+            "type": "integer"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "class_id",
+          "label",
+          "confidence",
+          "bbox"
+        ],
+        "title": "Detection",
+        "type": "object"
+      },
+      "EpochProgress": {
+        "properties": {
+          "epochs_completed": {
+            "title": "Epochs Completed",
+            "type": "integer"
+          },
+          "epochs_requested": {
+            "title": "Epochs Requested",
+            "type": "integer"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Metrics",
+            "type": "object"
+          }
+        },
+        "required": [
+          "epochs_completed",
+          "epochs_requested",
+          "metrics"
+        ],
+        "title": "EpochProgress",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InferenceResult": {
+        "properties": {
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "elapsed_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Seconds"
+          },
+          "frames_processed": {
+            "title": "Frames Processed",
+            "type": "integer"
+          },
+          "media_type": {
+            "enum": [
+              "image",
+              "images",
+              "video"
+            ],
+            "title": "Media Type",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Sha256"
+          },
+          "predictions_format": {
+            "const": "jsonl",
+            "title": "Predictions Format",
+            "type": "string"
+          },
+          "predictions_sha256": {
+            "title": "Predictions Sha256",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "timestamp_basis": {
+            "const": "nominal_frame_rate",
+            "title": "Timestamp Basis",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schema_version",
+          "model_id",
+          "media_type",
+          "frames_processed",
+          "truncated",
+          "predictions_format",
+          "predictions_sha256",
+          "timestamp_basis",
+          "device"
+        ],
+        "title": "InferenceResult",
+        "type": "object"
+      },
+      "JobProgress": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpochProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelling",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "progress"
+        ],
+        "title": "JobProgress",
+        "type": "object"
+      },
+      "JobView": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "number"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "training",
+              "inference"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelling",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "created",
+          "updated",
+          "error"
+        ],
+        "title": "JobView",
+        "type": "object"
+      },
+      "PredictionFrame": {
+        "properties": {
+          "detections": {
+            "items": {
+              "$ref": "#/components/schemas/Detection"
+            },
+            "title": "Detections",
+            "type": "array"
+          },
+          "frame_index": {
+            "title": "Frame Index",
+            "type": "integer"
+          },
+          "image_height": {
+            "title": "Image Height",
+            "type": "integer"
+          },
+          "image_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Name"
+          },
+          "image_width": {
+            "title": "Image Width",
+            "type": "integer"
+          },
+          "tiles_processed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiles Processed"
+          },
+          "timestamp_ms": {
+            "title": "Timestamp Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "frame_index",
+          "timestamp_ms",
+          "image_width",
+          "image_height",
+          "detections"
+        ],
+        "title": "PredictionFrame",
+        "type": "object"
+      },
+      "Train": {
+        "additionalProperties": false,
+        "properties": {
+          "architecture": {
+            "default": "yolov8n",
+            "enum": [
+              "yolov8n",
+              "yolov8s",
+              "yolov8m",
+              "yolov8l",
+              "yolov8x"
+            ],
+            "title": "Architecture",
+            "type": "string"
+          },
+          "augmentation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Augmentation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "batch": {
+            "default": 8,
+            "maximum": 128.0,
+            "minimum": 1.0,
+            "title": "Batch",
+            "type": "integer"
+          },
+          "classes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Classes",
+            "type": "array"
+          },
+          "dataset_format": {
+            "default": "yolo",
+            "enum": [
+              "yolo",
+              "coco"
+            ],
+            "title": "Dataset Format",
+            "type": "string"
+          },
+          "epochs": {
+            "default": 50,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Epochs",
+            "type": "integer"
+          },
+          "image_size": {
+            "default": 640,
+            "maximum": 2048.0,
+            "minimum": 64.0,
+            "multipleOf": 32.0,
+            "title": "Image Size",
+            "type": "integer"
+          },
+          "initialization": {
+            "const": "scratch",
+            "default": "scratch",
+            "title": "Initialization",
+            "type": "string"
+          },
+          "learning_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Learning Rate"
+          },
+          "optimizer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SGD",
+                  "Adam",
+                  "AdamW",
+                  "RMSProp",
+                  "auto"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Optimizer"
+          },
+          "patience": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patience"
+          },
+          "seed": {
+            "default": 0,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "classes"
+        ],
+        "title": "Train",
+        "type": "object"
+      },
+      "TrainingResult": {
+        "properties": {
+          "architecture": {
+            "title": "Architecture",
+            "type": "string"
+          },
+          "classes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "dataset_sha256": {
+            "title": "Dataset Sha256",
+            "type": "string"
+          },
+          "dataset_summary": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "items": {
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Dataset Summary",
+            "type": "object"
+          },
+          "device": {
+            "title": "Device",
+            "type": "string"
+          },
+          "epochs_completed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epochs Completed"
+          },
+          "initialization": {
+            "const": "scratch",
+            "title": "Initialization",
+            "type": "string"
+          },
+          "last_epoch_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Epoch Metrics"
+          },
+          "last_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sha256"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_sha256": {
+            "title": "Model Sha256",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "task": {
+            "const": "object_detection",
+            "title": "Task",
+            "type": "string"
+          },
+          "training_config": {
+            "$ref": "#/components/schemas/Train"
+          },
+          "weights_export_enabled": {
+            "const": false,
+            "title": "Weights Export Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schema_version",
+          "model_id",
+          "model_sha256",
+          "architecture",
+          "task",
+          "initialization",
+          "classes",
+          "dataset_sha256",
+          "dataset_summary",
+          "metrics",
+          "training_config",
+          "device",
+          "weights_export_enabled"
+        ],
+        "title": "TrainingResult",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
   "info": {
     "title": "Open YOLO Engine",
-    "version": "0.1.0"
+    "version": "0.2.0.dev0"
   },
+  "openapi": "3.1.0",
   "paths": {
     "/health": {
       "get": {
-        "summary": "Health",
         "operationId": "health_health_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
               }
-            }
+            },
+            "description": "Successful Response"
           }
-        }
+        },
+        "summary": "Health"
       }
     },
     "/ready": {
       "get": {
-        "summary": "Ready",
         "operationId": "ready_ready_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
               }
-            }
+            },
+            "description": "Successful Response"
           }
-        }
+        },
+        "summary": "Ready"
       }
     },
     "/source": {
       "get": {
-        "summary": "Source",
         "operationId": "source_source_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
               }
-            }
+            },
+            "description": "Successful Response"
           }
-        }
+        },
+        "summary": "Source"
       }
     },
     "/v1/capabilities": {
       "get": {
-        "summary": "Capabilities",
         "operationId": "capabilities_v1_capabilities_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
               }
-            }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
           }
         },
         "security": [
           {
             "bearerAuth": []
           }
-        ]
+        ],
+        "summary": "Capabilities"
+      }
+    },
+    "/v1/inference/jobs": {
+      "post": {
+        "operationId": "predict_v1_inference_jobs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_predict_v1_inference_jobs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource state or idempotency conflict"
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Request requires a bounded Content-Length"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Upload exceeds the configured limit"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Active job limit reached"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Predict",
+        "x-config-json-schema": {
+          "additionalProperties": false,
+          "properties": {
+            "classes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Classes"
+            },
+            "confidence": {
+              "default": 0.25,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Confidence",
+              "type": "number"
+            },
+            "frame_stride": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Frame Stride",
+              "type": "integer"
+            },
+            "image_size": {
+              "default": 640,
+              "maximum": 2048,
+              "minimum": 64,
+              "multipleOf": 32,
+              "title": "Image Size",
+              "type": "integer"
+            },
+            "iou": {
+              "default": 0.7,
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "Iou",
+              "type": "number"
+            },
+            "max_detections": {
+              "default": 300,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Max Detections",
+              "type": "integer"
+            },
+            "max_frames": {
+              "default": 1000,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Max Frames",
+              "type": "integer"
+            },
+            "media_type": {
+              "default": "image",
+              "enum": [
+                "image",
+                "images",
+                "video"
+              ],
+              "title": "Media Type",
+              "type": "string"
+            },
+            "model_id": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Model Id",
+              "type": "string"
+            },
+            "tile_overlap": {
+              "default": 0,
+              "maximum": 1024,
+              "minimum": 0,
+              "title": "Tile Overlap",
+              "type": "integer"
+            },
+            "tile_size": {
+              "anyOf": [
+                {
+                  "maximum": 2048,
+                  "minimum": 128,
+                  "multipleOf": 32,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Tile Size"
+            }
+          },
+          "required": [
+            "model_id"
+          ],
+          "title": "Predict",
+          "type": "object"
+        }
+      }
+    },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "operationId": "status_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Status"
+      }
+    },
+    "/v1/jobs/{job_id}/cancel": {
+      "post": {
+        "operationId": "cancel_v1_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource state or idempotency conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancel"
+      }
+    },
+    "/v1/jobs/{job_id}/predictions": {
+      "get": {
+        "operationId": "predictions_v1_jobs__job_id__predictions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "ndjson",
+              "enum": [
+                "ndjson",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PredictionFrame"
+                  },
+                  "title": "Response 200 Predictions V1 Jobs  Job Id  Predictions Get",
+                  "type": "array"
+                }
+              },
+              "application/x-ndjson": {
+                "description": "One PredictionFrame JSON object per line",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource state or idempotency conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Predictions"
+      }
+    },
+    "/v1/jobs/{job_id}/progress": {
+      "get": {
+        "operationId": "progress_v1_jobs__job_id__progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobProgress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Progress"
+      }
+    },
+    "/v1/jobs/{job_id}/result": {
+      "get": {
+        "operationId": "result_v1_jobs__job_id__result_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TrainingResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/InferenceResult"
+                    }
+                  ],
+                  "title": "Response 200 Result V1 Jobs  Job Id  Result Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource state or idempotency conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Result"
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "operationId": "models_v1_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrainingResult"
+                  },
+                  "title": "Response 200 Models V1 Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Models"
+      }
+    },
+    "/v1/models/{model_id}": {
+      "get": {
+        "operationId": "model_info_v1_models__model_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource state or idempotency conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Model Info"
       }
     },
     "/v1/training/jobs": {
       "post": {
-        "summary": "Train",
         "operationId": "train_v1_training_jobs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -90,22 +1575,84 @@
         },
         "responses": {
           "202": {
-            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
               }
-            }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource state or idempotency conflict"
+          },
+          "411": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Request requires a bounded Content-Length"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Upload exceeds the configured limit"
           },
           "422": {
-            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Active job limit reached"
           }
         },
         "security": [
@@ -113,7 +1660,52 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Train",
         "x-config-json-schema": {
+          "$defs": {
+            "Augmentation": {
+              "additionalProperties": false,
+              "properties": {
+                "horizontal_flip": {
+                  "default": 0.5,
+                  "maximum": 1,
+                  "minimum": 0,
+                  "title": "Horizontal Flip",
+                  "type": "number"
+                },
+                "mosaic": {
+                  "default": 1,
+                  "maximum": 1,
+                  "minimum": 0,
+                  "title": "Mosaic",
+                  "type": "number"
+                },
+                "scale": {
+                  "default": 0.5,
+                  "maximum": 1,
+                  "minimum": 0,
+                  "title": "Scale",
+                  "type": "number"
+                },
+                "translate": {
+                  "default": 0.1,
+                  "maximum": 1,
+                  "minimum": 0,
+                  "title": "Translate",
+                  "type": "number"
+                },
+                "vertical_flip": {
+                  "default": 0,
+                  "maximum": 1,
+                  "minimum": 0,
+                  "title": "Vertical Flip",
+                  "type": "number"
+                }
+              },
+              "title": "Augmentation",
+              "type": "object"
+            }
+          },
           "additionalProperties": false,
           "properties": {
             "architecture": {
@@ -128,6 +1720,24 @@
               "title": "Architecture",
               "type": "string"
             },
+            "augmentation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Augmentation"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "batch": {
+              "default": 8,
+              "maximum": 128,
+              "minimum": 1,
+              "title": "Batch",
+              "type": "integer"
+            },
             "classes": {
               "items": {
                 "type": "string"
@@ -136,6 +1746,15 @@
               "minItems": 1,
               "title": "Classes",
               "type": "array"
+            },
+            "dataset_format": {
+              "default": "yolo",
+              "enum": [
+                "yolo",
+                "coco"
+              ],
+              "title": "Dataset Format",
+              "type": "string"
             },
             "epochs": {
               "default": 50,
@@ -152,12 +1771,58 @@
               "title": "Image Size",
               "type": "integer"
             },
-            "batch": {
-              "default": 8,
-              "maximum": 128,
-              "minimum": 1,
-              "title": "Batch",
-              "type": "integer"
+            "initialization": {
+              "const": "scratch",
+              "default": "scratch",
+              "title": "Initialization",
+              "type": "string"
+            },
+            "learning_rate": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Learning Rate"
+            },
+            "optimizer": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "SGD",
+                    "Adam",
+                    "AdamW",
+                    "RMSProp",
+                    "auto"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Optimizer"
+            },
+            "patience": {
+              "anyOf": [
+                {
+                  "maximum": 1000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Patience"
             },
             "seed": {
               "default": 0,
@@ -165,12 +1830,6 @@
               "minimum": 0,
               "title": "Seed",
               "type": "integer"
-            },
-            "initialization": {
-              "const": "scratch",
-              "default": "scratch",
-              "title": "Initialization",
-              "type": "string"
             }
           },
           "required": [
@@ -179,404 +1838,6 @@
           "title": "Train",
           "type": "object"
         }
-      }
-    },
-    "/v1/inference/jobs": {
-      "post": {
-        "summary": "Predict",
-        "operationId": "predict_v1_inference_jobs_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_predict_v1_inference_jobs_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "x-config-json-schema": {
-          "additionalProperties": false,
-          "properties": {
-            "model_id": {
-              "pattern": "^[0-9a-f]{32}$",
-              "title": "Model Id",
-              "type": "string"
-            },
-            "media_type": {
-              "default": "image",
-              "enum": [
-                "image",
-                "video"
-              ],
-              "title": "Media Type",
-              "type": "string"
-            },
-            "confidence": {
-              "default": 0.25,
-              "maximum": 1,
-              "minimum": 0,
-              "title": "Confidence",
-              "type": "number"
-            },
-            "iou": {
-              "default": 0.7,
-              "exclusiveMinimum": 0,
-              "maximum": 1,
-              "title": "Iou",
-              "type": "number"
-            },
-            "image_size": {
-              "default": 640,
-              "maximum": 2048,
-              "minimum": 64,
-              "multipleOf": 32,
-              "title": "Image Size",
-              "type": "integer"
-            },
-            "frame_stride": {
-              "default": 1,
-              "maximum": 10000,
-              "minimum": 1,
-              "title": "Frame Stride",
-              "type": "integer"
-            },
-            "max_frames": {
-              "default": 1000,
-              "maximum": 10000,
-              "minimum": 1,
-              "title": "Max Frames",
-              "type": "integer"
-            },
-            "max_detections": {
-              "default": 300,
-              "maximum": 1000,
-              "minimum": 1,
-              "title": "Max Detections",
-              "type": "integer"
-            }
-          },
-          "required": [
-            "model_id"
-          ],
-          "title": "Predict",
-          "type": "object"
-        }
-      }
-    },
-    "/v1/jobs/{job_id}": {
-      "get": {
-        "summary": "Status",
-        "operationId": "status_v1_jobs__job_id__get",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/jobs/{job_id}/result": {
-      "get": {
-        "summary": "Result",
-        "operationId": "result_v1_jobs__job_id__result_get",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/jobs/{job_id}/predictions": {
-      "get": {
-        "summary": "Predictions",
-        "operationId": "predictions_v1_jobs__job_id__predictions_get",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/models": {
-      "get": {
-        "summary": "Models",
-        "operationId": "models_v1_models_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    },
-    "/v1/models/{model_id}": {
-      "get": {
-        "summary": "Model Info",
-        "operationId": "model_info_v1_models__model_id__get",
-        "parameters": [
-          {
-            "name": "model_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Model Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ]
-      }
-    }
-  },
-  "components": {
-    "schemas": {
-      "Body_predict_v1_inference_jobs_post": {
-        "properties": {
-          "config": {
-            "type": "string",
-            "title": "Config"
-          },
-          "media": {
-            "type": "string",
-            "format": "binary",
-            "title": "Media"
-          }
-        },
-        "type": "object",
-        "required": [
-          "config",
-          "media"
-        ],
-        "title": "Body_predict_v1_inference_jobs_post"
-      },
-      "Body_train_v1_training_jobs_post": {
-        "properties": {
-          "config": {
-            "type": "string",
-            "title": "Config"
-          },
-          "dataset": {
-            "type": "string",
-            "format": "binary",
-            "title": "Dataset"
-          }
-        },
-        "type": "object",
-        "required": [
-          "config",
-          "dataset"
-        ],
-        "title": "Body_train_v1_training_jobs_post"
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "title": "HTTPValidationError"
-      },
-      "ValidationError": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Location"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
-        },
-        "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError"
-      }
-    },
-    "securitySchemes": {
-      "bearerAuth": {
-        "type": "http",
-        "scheme": "bearer"
       }
     }
   }

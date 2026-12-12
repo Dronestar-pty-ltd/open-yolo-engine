@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """A deliberately narrow, data-only YOLO detection ZIP format."""
 import math
+import json
 import re
 import shutil
 import stat
@@ -13,11 +14,15 @@ Image.MAX_IMAGE_PIXELS = 50_000_000
 IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,150}$")
 
-def materialize(archive: Path, dest: Path, classes: list[str], *, max_bytes: int = 8 * 1024**3, max_files: int = 50000):
+def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format="yolo",
+                max_bytes: int = 8 * 1024**3, max_files: int = 50000):
     dest.mkdir(parents=True, exist_ok=False)
-    images = {"train": {}, "val": {}}
-    labels = {"train": {}, "val": {}}
-    counts = {"train": [0] * len(classes), "val": [0] * len(classes)}
+    splits = ("train", "val", "test")
+    images = {split: {} for split in splits}
+    labels = {split: {} for split in splits}
+    annotations = {}
+    counts = {split: [0] * len(classes) for split in splits}
+    directories = {"images", "labels" if dataset_format == "yolo" else "annotations"}
     seen = set()
     with zipfile.ZipFile(archive) as z:
         items = z.infolist()
@@ -34,10 +39,17 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, max_bytes: int
                 raise ValueError("duplicate archive path")
             seen.add(raw.casefold())
             if item.is_dir():
-                if len(parts) not in (1, 2) or parts[0] not in ("images", "labels") or (len(parts) == 2 and parts[1] not in images):
+                if (parts[0] not in directories or len(parts) > 2
+                        or (len(parts) == 2 and (parts[0] == "annotations" or parts[1] not in images))):
                     raise ValueError("unexpected dataset directory")
                 continue
-            if len(parts) != 3 or parts[0] not in ("images", "labels") or parts[1] not in images or not NAME.fullmatch(parts[2]):
+            if len(parts) == 2 and parts[0] == "annotations" and dataset_format == "coco":
+                split = Path(parts[1]).stem
+                if split not in splits or parts[1] != f"{split}.json" or item.file_size > 16 * 1024**2:
+                    raise ValueError("unexpected or oversized COCO annotation file")
+                annotations[split] = json.loads(z.read(item))
+                continue
+            if len(parts) != 3 or parts[0] not in directories - {"annotations"} or parts[1] not in images or not NAME.fullmatch(parts[2]):
                 raise ValueError("unexpected dataset file")
             kind, split, name = parts
             suffix = Path(name).suffix.lower()
@@ -52,7 +64,11 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, max_bytes: int
             with z.open(item) as src, target.open("xb") as out:
                 shutil.copyfileobj(src, out)
             target_map[stem] = target
-    for split in images:
+    for split in splits:
+        if split == "test" and not (images[split] or labels[split] or split in annotations):
+            continue
+        if dataset_format == "coco":
+            labels[split] = convert_coco(annotations.get(split), images[split], classes, dest / "labels" / split)
         if not images[split] or set(images[split]) != set(labels[split]):
             raise ValueError("each split requires images and exactly one label file per image")
         for stem, path in images[split].items():
@@ -63,6 +79,8 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, max_bytes: int
                 if im.format not in {"JPEG", "PNG"} or im.width * im.height > Image.MAX_IMAGE_PIXELS:
                     raise ValueError("invalid or oversized image")
                 im.verify()
+            with Image.open(path) as im:
+                im.load()
             for row in label.read_text(encoding="utf-8").splitlines():
                 if not row.strip():
                     continue
@@ -73,9 +91,59 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, max_bytes: int
                 if cls >= len(classes) or not all(math.isfinite(v) for v in (x,y,w,h)) or not (0 < w <= 1 and 0 < h <= 1 and x-w/2 >= -1e-6 and x+w/2 <= 1+1e-6 and y-h/2 >= -1e-6 and y+h/2 <= 1+1e-6):
                     raise ValueError("invalid class or normalized box")
                 counts[split][cls] += 1
-        if any(n == 0 for n in counts[split]):
+        if split != "test" and any(n == 0 for n in counts[split]):
             raise ValueError("each declared class needs a positive example in train and val")
     # Never execute user YAML, external paths, Python or automatic dataset downloads.
     config = dest / "data.yaml"
-    config.write_text(yaml.safe_dump({"path": str(dest.resolve()), "train": "images/train", "val": "images/val", "names": classes}, sort_keys=False), encoding="utf-8")
-    return config, {s: {"images": len(images[s]), "objects_per_class": counts[s]} for s in images}
+    paths = {split: f"images/{split}" for split in splits if images[split]}
+    config.write_text(yaml.safe_dump({"path": str(dest.resolve()), **paths, "names": classes}, sort_keys=False), encoding="utf-8")
+    return config, {s: {"images": len(images[s]), "objects_per_class": counts[s]} for s in paths}
+
+def convert_coco(document, images, classes, dest):
+    if not isinstance(document, dict):
+        raise ValueError("COCO split requires an annotations object")
+    categories = {}
+    indices = {name: index for index, name in enumerate(classes)}
+    for row in document["categories"]:
+        raw_id, name = row["id"], row["name"]
+        if type(raw_id) is not int or raw_id in categories or name not in indices:
+            raise ValueError("invalid COCO category mapping")
+        categories[raw_id] = indices[name]
+    if sorted(categories.values()) != list(range(len(classes))):
+        raise ValueError("COCO categories must match the configured class names one-to-one")
+    by_id = {}
+    matched = set()
+    for row in document["images"]:
+        image_id, name = row["id"], row["file_name"]
+        if type(image_id) is not int or image_id in by_id or not NAME.fullmatch(name):
+            raise ValueError("invalid COCO image reference")
+        stem = Path(name).stem.casefold()
+        if stem in matched or stem not in images or images[stem].name != name:
+            raise ValueError("COCO filename must identify one image in this split")
+        with Image.open(images[stem]) as im:
+            if (row["width"], row["height"]) != im.size:
+                raise ValueError("COCO image dimensions disagree with the upload")
+            by_id[image_id] = (stem, *im.size, [])
+        matched.add(stem)
+    if matched != images.keys():
+        raise ValueError("COCO images must list every upload in the split")
+    annotation_ids = set()
+    for row in document["annotations"]:
+        annotation_id = row["id"]
+        if type(annotation_id) is not int or annotation_id in annotation_ids or row.get("iscrowd", 0) != 0:
+            raise ValueError("duplicate COCO annotation ID or unsupported crowd annotation")
+        annotation_ids.add(annotation_id)
+        _, width, height, labels = by_id[row["image_id"]]
+        cls = categories[row["category_id"]]
+        box = row["bbox"]
+        if len(box) != 4 or any(type(v) not in {int, float} or not math.isfinite(v) for v in box):
+            raise ValueError("invalid COCO bounding box")
+        x, y, w, h = box
+        labels.append(f"{cls} {(x + w/2)/width} {(y + h/2)/height} {w/width} {h/height}\n")
+    dest.mkdir(parents=True, exist_ok=False)
+    converted = {}
+    for stem, _, _, rows in by_id.values():
+        path = dest / (images[stem].stem + ".txt")
+        path.write_text("".join(rows), encoding="utf-8")
+        converted[stem] = path
+    return converted

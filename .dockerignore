@@ -12,6 +12,11 @@
 !README.md
 !LICENSE
 !requirements.txt
+!locks/
+!locks/cpu-*.txt
+!locks/cuda-*.txt
+!locks/wheels/
+!locks/wheels/*.whl
 !Dockerfile
 **/__pycache__/
 **/*.pyc

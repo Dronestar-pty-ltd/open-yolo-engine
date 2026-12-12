@@ -1,45 +1,52 @@
-# Validation record — 0.1.0 development candidate
+# Validation
 
-## Executed checks
+The test runs below used a disposable Ubuntu 24.04 ARM64 virtual machine with Docker, synthetic inputs and private test volumes. The CPU runtime containers had networking disabled and ran as a non-root user. No cloud services or private datasets were used.
 
-Disposable Linux container, Python 3.13.5, CPU PyTorch 2.10.0+cpu already present. The service and client tests use temporary storage and synthetic fixtures. No external data, shared database, deployed service or cloud resources were used.
+## Baseline 0.1.0
+
+The source checksum and every entry in its manifest verified. The original contract and adapter suite passed 20 tests with one warning in 2.82 seconds. The original native CPU Docker smoke passed with Ultralytics 8.3.235 and PyTorch 2.7.1+cpu. It trained YOLOv8n for one epoch, registered a checkpoint and executed image and sampled-video inference from the Python client. The original smoke cleaned up its container and volume.
+
+The prior development record in the initial commit describes its separate test environment and did not execute native training.
+
+## Development version 0.2.0.dev0
 
 | Check | Result |
 | --- | --- |
-| `python -m pytest -q -p no:cacheprovider tests/test_contracts.py tests/test_runtime_adapter.py` | PASS: 20 tests, 2 WebSockets deprecation warnings. |
-| Actual HTTP transport: client to a loopback Uvicorn listener | PASS; native model calls replaced by an explicit test double. |
-| Dataset archive, malformed annotations, ownership checks, failed model registration, restart state, source notice, API configuration | PASS. |
-| Actual image and AVI decoding, timestamp sampling and prediction serialization | PASS using fake model outputs, not measured detection. |
-| Real native subprocess with dependency unavailable | PASS fail-closed; no checkpoint or successful model registration. |
-| Python source AST, package metadata and shell syntax | PASS. |
-| MIT client wheel creation and licence file | PASS. |
-| Docker smoke entry point | BLOCKED: Docker CLI/daemon unavailable (exit 2 before resource creation). |
-| Native YOLOv8 scratch training and real inference | NOT RUN: pinned Ultralytics and additional dependencies not installed; upstream package download failed. |
-| NVIDIA GPU, complete dependency lock, container image build, model quality | NOT RUN. |
-| External deployment / corresponding-source verification | NOT RUN. |
+| Contract and adapter suite | 26 passed with one dependency deprecation warning. This includes the COCO conversion, tiling reconciliation, per-client quotas and retention store tests. |
+| CPU image | Built on Linux ARM64 with the verified offline Python wheel cache. Image manifest digest `sha256:6c8e129921597392e4cce068428198ecfecea7c37c76a631189f7d8e6d8082d2`. Runtime confirmed Ultralytics 8.3.235 and PyTorch 2.13.0+cpu. |
+| Native training and inference | YOLOv8n, YOLOv8s, YOLOv8m, YOLOv8l and YOLOv8x each passed scratch training and image inference. The YOLOv8n smoke additionally validated checkpoint reload, image archives, tiled images and sampled video. |
+| Job integrity | The real service passed duplicate-submit handling, cross-client checks, failed-job and cancellation cleanup, and restart persistence. |
+| Clients | Python and PHP passed native HTTP flows. The standalone Python wheel installed and imported in a clean Python image with no engine or ML packages. |
+| Dependency inventories | Hash-locked Linux ARM64 and x86-64 CPU and x86-64 CUDA wheels. The ARM64 image also has a measured Debian inventory. |
 
-The mock model tests exercise application contracts; they do not prove YOLOv8 training accuracy, runtime compatibility or a successful model artifact produced by Ultralytics. The installed test Python/PyTorch versions differ from the intended Docker build. The native adapter is a source candidate pending actual dependency resolution and runtime acceptance.
+## Held-out synthetic detection
 
-## Repeatable validation
+A separate YOLOv8n run used 48 training images and 12 validation images for 60 epochs. The evaluation drew 12 different images with a separate seed and checked their image hashes against both development splits. Using a confidence threshold of 0.25, the model detected all 12 rectangles with 12 returned detections. Mean best IoU was 0.946 and precision at IoU ≥ 0.5 was 1.0. Native validation mAP50 was 0.995 and mAP50–95 was 0.910. The figures apply to the synthetic rectangle task.
 
-Run contract tests in an isolated Python environment with the dependencies and `requirements-dev.txt` installed:
+## Repeatable checks
 
-```bash
+Run the contract tests in an isolated Python 3.12 environment using the HTTP, image and test dependencies. The missing-backend test is conditional on the absence of Ultralytics.
+
+```sh
 python -m pytest -q -p no:cacheprovider tests/test_contracts.py tests/test_runtime_adapter.py
 bash -n tests/docker-smoke.sh
 ```
 
-`test_missing_backend_fails_closed` is conditional on Ultralytics not being installed. If it is installed, that one test skips; use the native smoke instead. The synthetic real smoke must execute against an authorised disposable Linux Docker environment:
+Run the native checks on an isolated Linux Docker host.
 
-```bash
+```sh
 bash tests/docker-smoke.sh
+SMOKE_LEARN=1 SMOKE_SCALES=1 bash tests/docker-smoke.sh
 ```
 
-It builds the CPU image, runs one independent service on a fresh volume with runtime network disabled and no exposed port, invokes genuine native training, then image and video inference through the client. The native smoke requires a non-empty measured model checkpoint, native validation metrics, successful model lookup, and correctly structured image and sampled video results. It does not impose an accuracy threshold on a one-epoch synthetic trial. It removes its own container, named volume and image tag. Docker base images and build caches may remain; the script never prunes unrelated resources. The test is not a deployment mechanism.
+The default smoke checks dataset upload, scratch training, checkpoint reloading, image batch, tiling, video, cross-client isolation, failure, cancellation and persistence across a service restart. `SMOKE_LEARN=1` separately evaluates 12 held-out synthetic images. The held-out gate requires at least 9 correct matches at IoU ≥ 0.5 and precision ≥ 0.75. `SMOKE_SCALES=1` adds scratch training and image inference for the other four YOLOv8 scales. The one-epoch runs assess runtime compatibility.
 
-## Remaining release work
+Set `SMOKE_PHP_IMAGE` to a locally available PHP 8.2+ CLI image with cURL and JSON to exercise the independent PHP client. The PHP container joins the network-disabled service namespace and mounts only checked-in client code and synthetic fixtures. The script removes its own service container, named volume, test tag and PHP fixtures. Docker build cache and pre-existing images are managed independently.
 
-1. Verify pinned upstream distributions and resolve platform-specific complete dependency locks; generate notices, SBOM and vulnerability results.
-2. Run the native scratch CPU smoke. Inspect the full execution logs and verify actual registered artifact and result. Repeat on an explicitly authorised isolated NVIDIA runtime with driver/CUDA compatibility and no CPU fallback.
-3. Exercise realistic annotated and held-out synthetic or approved evaluation datasets, model-size variants, video limits, failure/restart behaviour, volume retention and quotas. Add idempotency, cancellation, deletion/retention automation and production-grade native sandboxing before broad multi-client use.
-4. Publish exact corresponding source, confirm model-weight policy and legal obligations for the operating model, and verify deployment and user-visible source offers. Do not publish customer data or activate production until the appropriate release gates are met.
+## Release gates
+
+- Execute the CUDA build and acceptance on an authorised isolated NVIDIA host with confirmed device placement.
+- Verify the Linux x86-64 build at runtime. The Python lock resolves for that platform.
+- Complete image-level and CUDA dependency audits, pin system package inputs, and commission a job isolation and rate-limit policy appropriate for production workloads.
+- Verify the exact publicly retrievable corresponding source for a released image and complete the model-weight and downstream licensing review.
+- Validate real aerial workloads with approved data and evaluate scale, resource exhaustion, retention and workload recovery under load.

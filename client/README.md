@@ -17,6 +17,10 @@ with Client(os.environ['VISION_URL'], os.environ['VISION_TOKEN']) as client:
         print(frame)
 ```
 
-See `../docs/API.md` for protocol details. The client requires HTTPS by default. Explicitly pass `allow_local_http=True` only for loopback development tests. API credentials are caller-supplied, never bundled. The client does not automatically retry job submissions. Preserve the returned job ID to resume polling after a network interruption.
+See the [HTTP API reference](../docs/API.md) for protocol details. The client requires HTTPS by default. Use `allow_local_http=True` for loopback development tests. Supply credentials at runtime.
+
+Use `status(job_id)` or `progress(job_id)` to poll without blocking and `cancel(job_id)` to request cancellation. `wait()` raises `JobCancelled` on cancellation or `JobFailed` on an execution failure. HTTP errors retain the HTTPX exception and response. `predictions()` streams NDJSON records and `predictions_json()` loads a JSON array.
+
+The client uses the versioned `/v1` routes. `capabilities()` reports available input and dataset types and `openapi()` returns the server contract. The client retries a JSON GET once after a transport error. To retry a submission after an uncertain transport failure, supply the same `idempotency_key`, unchanged settings and identical file bytes. Keep the returned job ID to resume polling.
 
 The MIT licence applies only to the client component. It does not grant any rights in the server, upstream model software, weights, or model exports. See `LICENSE` in this directory.
