@@ -107,8 +107,10 @@ if [ -n "${SMOKE_EVIDENCE_DIR:-}" ]; then
 fi
 if [ -n "${SMOKE_VFR_FILE:-}" ]; then
   : "${SMOKE_VFR_TIMESTAMPS:?expected probe timestamps are required}"
-  docker cp "$SMOKE_VFR_FILE" "$container:/tmp/road-a-vfr.mp4"
-  docker cp "$SMOKE_VFR_TIMESTAMPS" "$container:/tmp/road-a-vfr.json"
+  # Docker's copy API refuses writes into a read-only root filesystem even at a tmpfs mount.
+  write_tmp='import sys, shutil; out=open(sys.argv[1], "wb"); shutil.copyfileobj(sys.stdin.buffer, out); out.close()'
+  docker exec -i "$container" python -c "$write_tmp" /tmp/road-a-vfr.mp4 < "$SMOKE_VFR_FILE"
+  docker exec -i "$container" python -c "$write_tmp" /tmp/road-a-vfr.json < "$SMOKE_VFR_TIMESTAMPS"
 fi
 if [ "${SMOKE_SANDBOX:-dedicated}" = landlock ]; then
   docker exec "$container" python -m tests.sandbox_probe
