@@ -28,6 +28,14 @@ check($j['id'] === $client->train('/fixtures/dataset.zip', $a, 'php-check')['id'
 $model = $client->wait($j['id'], 150, 0.5);
 check($client->progress($j['id'])['progress']['epochs_completed'] === 1);
 check($model['model_sha256'] === $client->model($model['model_id'])['model_sha256']);
+$assessment = $client->evaluate('/fixtures/dataset.zip', [
+    'model_id' => $model['model_id'], 'split' => 'val', 'image_size' => 64,
+]);
+$metrics = $client->wait($assessment['id'], 60, 0.5);
+check($metrics['images'] === 4 && $metrics['model_sha256'] === $model['model_sha256']);
+check(isset($metrics['metrics']['f1']));
+check(count($client->jobs(['kind' => 'evaluation', 'limit' => 1])['jobs']) === 1);
+$client->deleteJob($assessment['id']);
 $j = $client->infer('/fixtures/image.png', ['model_id' => $model['model_id'], 'image_size' => 64]);
 check($client->wait($j['id'], 60, 0.5)['frames_processed'] === 1);
 $frames = iterator_to_array($client->predictions($j['id']));

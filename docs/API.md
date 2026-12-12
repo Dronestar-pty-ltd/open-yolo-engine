@@ -81,13 +81,13 @@ curl --fail-with-body -H "Authorization: Bearer $VISION_TOKEN" \
   -F 'media=@image.png' "$VISION_URL/v1/inference/jobs"
 ```
 
-Poll the job until terminal. The result contains `schema_version`, `model_id`, `model_sha256`, `media_type`, `frames_processed`, `truncated`, `predictions_format:"jsonl"`, `predictions_sha256`, `timestamp_basis:"nominal_frame_rate"`, `device` and `elapsed_seconds`. By default, `predictions` returns one JSON object per line. Set `?format=json` for a JSON array with identical records. A frame with no predictions has an empty `detections` array.
+Poll the job until terminal. The result contains `schema_version`, `model_id`, `model_sha256`, `media_type`, `frames_processed`, `truncated`, `predictions_format:"jsonl"`, `predictions_sha256`, `timestamp_basis`, `device`, `checkpoint_load_seconds`, `frames_per_second` and `elapsed_seconds`. By default, `predictions` returns one JSON object per line. Set `?format=json` for a JSON array with identical records. A frame with no predictions has an empty `detections` array.
 
 ```json
 {"frame_index":0,"timestamp_ms":0,"image_width":1920,"image_height":1080,"detections":[{"class_id":0,"label":"rectangle","confidence":0.91,"bbox":{"x":100.5,"y":210.0,"width":42.0,"height":30.0}}]}
 ```
 
-Coordinates use original decoded pixels and a top-left origin. `x,y` locate the top-left corner and `width,height` give its size. Batch images include `image_name`, use the ZIP entry order and set timestamps to zero. An image ZIP can contain at most 256 flat, uniquely named files with 32 MiB per file and 512 MiB expanded total. The `max_frames` option caps batch and sampled-video results. Tiled results add `tiles_processed`. Video indices are zero-based and timestamps use nominal FPS. `truncated:true` means the configured sampling or decode cap limited the result.
+Coordinates use original decoded pixels and a top-left origin. `x,y` locate the top-left corner and `width,height` give its size. Batch images include `image_name`, use the ZIP entry order and set timestamps to zero. An image ZIP can contain at most 256 flat, uniquely named files with 32 MiB per file and 512 MiB expanded total. The `max_frames` option caps batch and sampled-video results. Tiled results add `tiles_processed`. Video indices are zero-based. Each frame declares its timestamp source. `truncated:true` means the configured sampling or decode cap limited the result.
 
 ## Polling, errors, resource handling
 
@@ -99,3 +99,21 @@ On restart, interrupted running jobs become failed, interrupted cancellations co
 - Supply `Idempotency-Key` on a job submission to make retries safe. Use 1–128 ASCII letters, digits, dots, underscores, tildes or dashes. Reuse the key with identical media and validated configuration to retrieve the original job ID. A changed request with the same key returns 409. Keys are scoped to client ID and job kind and persist until the corresponding job is pruned.
 - The [deployment guide](DEPLOYMENT.md) describes operator-side storage and retention controls.
 - Source URL is provided at `/source` and in the `Link` response header. See `LICENSING.md`.
+
+## Evaluation, validation and queue administration
+
+- `POST /v1/evaluation/jobs` accepts multipart `dataset` and JSON `config`. Use `model_id`, `split`, `dataset_format`, `confidence`, `match_iou`, `image_size` and optional inference tile settings. Results use the ordinary job result route. See [evaluation](EVALUATION.md).
+- `POST /v1/datasets/validation/jobs` accepts the same multipart fields with `classes` and optional `dataset_format`. The completed result contains the archive hash and split summary.
+- `GET /v1/jobs` accepts optional `kind`, `status`, `limit` and opaque `cursor`. Follow `next_cursor` in the returned page to continue the same filtered listing.
+- `GET /v1/resources` describes configured worker pools and limits. `GET /v1/jobs/{job_id}/resources` returns the attempt and any measured usage for the caller's job.
+- `DELETE /v1/jobs/{job_id}` removes failed and cancelled jobs and completed evaluation or validation jobs. It responds with 204. Active jobs, models and successful inference artifacts are eligible for the separately documented cancellation or offline retention policies as applicable.
+- The progress response includes `stage` and `stale`. Training snapshots contain a timestamp, elapsed time, the latest sampled batch and learning rate, and separate completed-epoch and final metrics when available.
+- Job failure `error` is a stable code such as `invalid_dataset`, `invalid_annotations`, `dataset_limit_exceeded`, `missing_class_coverage`, `duplicate_dataset_split_content`, `runtime_unavailable`, `cuda_unavailable`, `cuda_out_of_memory`, `cpu_memory_exhausted`, `storage_quota_exceeded`, `checkpoint_missing`, `checkpoint_integrity_failure`, `training_failed`, `evaluation_failed`, `inference_failed`, `media_decoding_failed`, `job_timeout`, `interrupted_execution` or `execution_failed`. Configuration errors carry a code in the 422 response detail. Operator diagnostics stay in the protected job log.
+
+## Resumable local dataset uploads
+
+Create a staging record with `POST /v1/uploads` and JSON `size` in bytes and the complete `sha256`. Send raw chunks of up to 8 MiB to `PATCH /v1/uploads/{id}`, setting `Upload-Offset` to the committed byte offset and `Upload-Sha256` to the chunk's hexadecimal digest. A stale offset or checksum mismatch returns 409. Read the authoritative offset with `GET /v1/uploads/{id}` after a lost response.
+
+Use `POST /v1/uploads/{id}/complete` to verify the complete file and mark it ready. Submit it with `POST /v1/uploads/{id}/jobs/{kind}` and the corresponding JSON job configuration. Use an `Idempotency-Key` to recover an ambiguous submission. Delete the staging record with `DELETE /v1/uploads/{id}` after admission, or to abandon it. The engine expires staged uploads older than one day at service startup. This API transfers bytes from the caller and exposes no remote fetch operation.
+
+Video jobs support `tile_size`, `tile_overlap`, `tile_limit`, `tile_candidate_limit` and `max_video_seconds`. Frame results distinguish `container_pts` and `nominal_frame_rate` in milliseconds.

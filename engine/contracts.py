@@ -12,15 +12,44 @@ class Augmentation(Strict):
     scale: float = Field(default=0.5, ge=0, le=1)
     translate: float = Field(default=0.1, ge=0, le=1)
 
-class Train(Strict):
-    architecture: Literal["yolov8n", "yolov8s", "yolov8m", "yolov8l", "yolov8x"] = "yolov8n"
+class DatasetSpec(Strict):
     classes: list[str] = Field(min_length=1, max_length=1000)
+    dataset_format: Literal["yolo", "coco"] = "yolo"
+
+    @field_validator("classes")
+    @classmethod
+    def check_classes(cls, values):
+        if any(not s.strip() or s != s.strip() or len(s) > 120 or any(ord(c) < 32 for c in s) for s in values):
+            raise ValueError("class names must be non-empty printable strings, at most 120 characters")
+        if len(set(values)) != len(values):
+            raise ValueError("class names must be unique")
+        return values
+
+class TrainingTiles(Strict):
+    width: int = Field(ge=128, le=4096)
+    height: int = Field(ge=128, le=4096)
+    overlap: int = Field(default=0, ge=0, le=2048)
+    minimum_visible: float = Field(default=0.5, gt=0, le=1)
+    minimum_box_pixels: float = Field(default=2, gt=0, le=128)
+    negative_fraction: float = Field(default=1, ge=0, le=1)
+    max_tiles_per_image: int = Field(default=64, ge=1, le=256)
+    max_derived_bytes: int = Field(default=1024**3, ge=1024, le=8 * 1024**3)
+
+    @model_validator(mode="after")
+    def check_overlap(self):
+        if self.overlap >= min(self.width, self.height):
+            raise ValueError("overlap must be smaller than both tile dimensions")
+        return self
+
+class Train(DatasetSpec):
+    architecture: Literal["yolov8n", "yolov8s", "yolov8m", "yolov8l", "yolov8x"] = "yolov8n"
     epochs: int = Field(default=50, ge=1, le=1000)
     image_size: int = Field(default=640, ge=64, le=2048, multiple_of=32)
     batch: int = Field(default=8, ge=1, le=128)
     seed: int = Field(default=0, ge=0, le=2147483647)
     initialization: Literal["scratch"] = "scratch"
-    dataset_format: Literal["yolo", "coco"] = "yolo"
+    tiles: TrainingTiles | None = None
+    mixed_precision: bool = False
     learning_rate: float | None = Field(default=None, gt=0, le=1)
     optimizer: Literal["SGD", "Adam", "AdamW", "RMSProp", "auto"] | None = None
     patience: int | None = Field(default=None, ge=0, le=1000)
@@ -31,15 +60,6 @@ class Train(Strict):
         if self.learning_rate is not None and self.optimizer in {None, "auto"}:
             raise ValueError("learning_rate requires an explicit optimizer")
         return self
-
-    @field_validator("classes")
-    @classmethod
-    def check_classes(cls, values):
-        if any(not s.strip() or s != s.strip() or len(s) > 120 or any(ord(c) < 32 for c in s) for s in values):
-            raise ValueError("class names must be non-empty printable strings, at most 120 characters")
-        if len(set(values)) != len(values):
-            raise ValueError("class names must be unique")
-        return values
 
 class Predict(Strict):
     model_id: str = Field(pattern=r"^[0-9a-f]{32}$")
@@ -53,11 +73,15 @@ class Predict(Strict):
     classes: list[int] | None = Field(default=None, min_length=1, max_length=1000)
     tile_size: int | None = Field(default=None, ge=128, le=2048, multiple_of=32)
     tile_overlap: int = Field(default=0, ge=0, le=1024)
+    tile_limit: int = Field(default=64, ge=1, le=256)
+    tile_candidate_limit: int = Field(default=8192, ge=1, le=32768)
+    tile_merge: Literal["iou", "edge_containment"] = "iou"
+    max_video_seconds: float = Field(default=3600, gt=0, le=14400)
 
     @model_validator(mode="after")
     def check_tiling(self):
-        if self.tile_size is not None and (self.media_type == "video" or self.tile_overlap >= self.tile_size):
-            raise ValueError("tiling requires an image and overlap smaller than the tile")
+        if self.tile_size is not None and self.tile_overlap >= self.tile_size:
+            raise ValueError("overlap must be smaller than the tile")
         if self.tile_size is None and self.tile_overlap:
             raise ValueError("tile_overlap requires tile_size")
         return self
@@ -69,25 +93,47 @@ class Predict(Strict):
             raise ValueError("class IDs must be unique and between 0 and 999")
         return values
 
+class Evaluate(Strict):
+    model_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    split: Literal["train", "val", "test"] = "test"
+    dataset_format: Literal["yolo", "coco"] = "yolo"
+    confidence: float = Field(default=0.25, ge=0.001, le=1)
+    match_iou: float = Field(default=0.5, gt=0, le=1)
+    image_size: int = Field(default=640, ge=64, le=2048, multiple_of=32)
+    tile_size: int | None = Field(default=None, ge=128, le=2048, multiple_of=32)
+    tile_overlap: int = Field(default=0, ge=0, le=1024)
+
+    @model_validator(mode="after")
+    def validate_tiles(self):
+        Predict(model_id=self.model_id, tile_size=self.tile_size, tile_overlap=self.tile_overlap)
+        return self
+
 JobState = Literal["queued", "running", "succeeded", "failed", "cancelling", "cancelled"]
 
 class JobView(BaseModel):
     id: str
-    kind: Literal["training", "inference"]
+    kind: Literal["training", "inference", "evaluation", "validation"]
     status: JobState
     created: float
     updated: float
     error: str | None
 
 class EpochProgress(BaseModel):
-    epochs_completed: int
-    epochs_requested: int
-    metrics: dict[str, float]
+    epochs_completed: int | None = None
+    epochs_requested: int | None = None
+    metrics: dict[str, float] | None = None
+    stage: str | None = None
+    timestamp: float | None = None
+    elapsed_seconds: float | None = None
+    batch: dict | None = None
+    resources: dict | None = None
 
 class JobProgress(BaseModel):
     id: str
     status: JobState
     progress: EpochProgress | None
+    stale: bool | None = None
+    stage: str | None = None
 
 class TrainingResult(BaseModel):
     schema_version: Literal["1"]
@@ -105,6 +151,8 @@ class TrainingResult(BaseModel):
     last_epoch_metrics: dict[str, float] | None = None
     training_config: Train
     device: str
+    resource_usage: dict | None = None
+    derivation: dict | None = None
     weights_export_enabled: Literal[False]
 
 class InferenceResult(BaseModel):
@@ -116,9 +164,12 @@ class InferenceResult(BaseModel):
     truncated: bool
     predictions_format: Literal["jsonl"]
     predictions_sha256: str
-    timestamp_basis: Literal["nominal_frame_rate"]
+    timestamp_basis: Literal["nominal_frame_rate", "container_pts", "mixed"]
     device: str
     elapsed_seconds: float | None = None
+    checkpoint_load_seconds: float | None = None
+    frames_per_second: float | None = None
+    resource_usage: dict | None = None
 
 class BoundingBox(BaseModel):
     x: float
@@ -140,6 +191,38 @@ class PredictionFrame(BaseModel):
     detections: list[Detection]
     image_name: str | None = None
     tiles_processed: int | None = None
+    timestamp_source: Literal["container_pts", "nominal_frame_rate"] | None = None
 
 class APIError(BaseModel):
-    detail: str
+    detail: str | dict[str, str]
+
+class UploadCreate(Strict):
+    size: int = Field(ge=1, le=8 * 1024**3)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+class UploadView(BaseModel):
+    id: str
+    size: int
+    offset: int
+    sha256: str
+    state: Literal["pending", "ready", "invalid"]
+    updated: float
+
+class EvaluationResult(BaseModel):
+    schema_version: Literal["1"]
+    model_id: str
+    model_sha256: str
+    dataset_sha256: str
+    evaluation_config: Evaluate
+    confidence_floor: float
+    images: int
+    annotations: int
+    metrics: dict
+    device: str
+    resource_usage: dict
+    elapsed_seconds: float
+
+class DatasetValidationResult(BaseModel):
+    schema_version: Literal["1"]
+    dataset_sha256: str
+    dataset_summary: dict

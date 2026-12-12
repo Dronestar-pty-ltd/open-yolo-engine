@@ -30,3 +30,5 @@ Use `status()` or `progress()` for polling, `cancel()` for cancellation, and `mo
 The client makes one HTTP attempt per request. Retry a job submission with the same optional idempotency key and identical settings and file bytes if the outcome of the first attempt is uncertain. Keep the job ID to resume polling.
 
 See the [API reference](../../docs/API.md) and the [MIT licence](LICENSE).
+
+Use `evaluate()` and `validateDataset()` for asynchronous dataset operations. The `jobs()`, `jobResources()`, `resources()` and `deleteJob()` methods cover job management. For large archives, use `startUpload()`, `uploadChunk()`, `uploadStatus()`, `completeUpload()`, `submitUpload()` and `deleteUpload()`. [Upload semantics and limits](../../docs/API.md)

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real native YOLOv8 execution. This module runs only in a job subprocess."""
 import argparse
+from collections import defaultdict
+import errno
 import hashlib
 import json
 import math
@@ -11,8 +13,13 @@ import shutil
 import stat
 import time
 import zipfile
-from .contracts import Train, Predict
-from .dataset import IMAGE_EXTS, NAME, materialize
+import signal
+import sys
+from .contracts import DatasetSpec, Evaluate, Train, Predict
+from .dataset import IMAGE_EXTS, NAME, materialize, read_boxes
+from .evaluation import box_iou as overlap, calculate
+from .failures import Failure, JobError
+from .tiling import derive, tile_origins
 
 def sha256(path):
     with path.open("rb") as f:
@@ -43,20 +50,118 @@ def init_backend():
     import torch
     device = os.environ.get("ENGINE_DEVICE", "cpu")
     if device != "cpu" and (not device.isdigit() or not torch.cuda.is_available() or int(device) >= torch.cuda.device_count()):
-        raise RuntimeError("configured CUDA device unavailable")
+        raise JobError(Failure.CUDA_UNAVAILABLE, "configured CUDA device unavailable")
     return YOLO, device
+
+def prepare_dataset(job, classes, dataset_format, evaluation_split=None):
+    try:
+        return materialize(job / "input.zip", job / "dataset", classes,
+                           dataset_format=dataset_format, evaluation_split=evaluation_split)
+    except JobError:
+        raise
+    except (ValueError, TypeError, KeyError, zipfile.BadZipFile, OSError) as exc:
+        if isinstance(exc, OSError) and exc.errno in {errno.ENOSPC, errno.EDQUOT}:
+            raise
+        raise JobError(Failure.INVALID_DATASET, "dataset rejected") from exc
+
+
+def device_evidence(device):
+    if device == "cpu":
+        return {"device_type": "cpu"}
+    import torch
+    index = torch.cuda.current_device()
+    properties = torch.cuda.get_device_properties(index)
+    evidence = {"device_type": "cuda", "logical_index": index, "device_name": properties.name,
+                "torch_cuda": torch.version.cuda, "total_bytes": properties.total_memory,
+                "allocated_bytes": torch.cuda.memory_allocated(index),
+                "reserved_bytes": torch.cuda.memory_reserved(index),
+                "peak_allocated_bytes": torch.cuda.max_memory_allocated(index)}
+    try:
+        evidence["utilization_percent"] = torch.cuda.utilization(index)
+    except (RuntimeError, ImportError, AttributeError):
+        pass
+    return evidence
+
+
+def offline_amp_check(model):
+    import torch
+    device = next(model.parameters()).device
+    flags = [(module, module.training) for module in model.modules()]
+    try:
+        model.eval()
+        sample = torch.linspace(0, 1, 3 * 64 * 64, device=device).reshape(1, 3, 64, 64)
+        with torch.inference_mode():
+            normal = model(sample)[0].float()
+            with torch.autocast("cuda"):
+                mixed = model(sample)[0].float()
+        if not torch.isfinite(mixed).all() or not torch.allclose(normal, mixed, atol=0.5, rtol=0.05):
+            raise JobError(Failure.TRAINING, "mixed-precision synthetic forward check failed")
+        return True
+    finally:
+        for module, training in flags:
+            module.training = training
+
 
 def training(job, req):
     cfg = Train.model_validate(req["config"])
-    data, summary = materialize(job / "input.zip", job / "dataset", cfg.classes, dataset_format=cfg.dataset_format)
+    progress_path = job / "progress.json"
+    started = time.monotonic()
+    snapshot = {"epochs_requested": cfg.epochs, "epochs_completed": 0}
+    def emit(stage, **values):
+        snapshot.update(values)
+        write_json(progress_path, {**snapshot, "stage": stage, "timestamp": time.time(),
+                                   "elapsed_seconds": time.monotonic() - started})
+
+    emit("validating_input")
+    data, summary = prepare_dataset(job, cfg.classes, cfg.dataset_format)
+    emit("preparing_dataset")
+    derivation = None
+    if cfg.tiles:
+        data, derivation = derive(data.parent, job / "derived", job / "tile-manifest.jsonl",
+                                  cfg.classes, cfg.tiles, cfg.seed)
+    emit("initialising_model")
     YOLO, device = init_backend()
+    if cfg.mixed_precision:
+        if device == "cpu":
+            raise JobError(Failure.CUDA_UNAVAILABLE, "mixed precision requires CUDA")
+        # Ultralytics' default AMP probe may load pretrained assets.
+        import ultralytics.engine.trainer
+        ultralytics.engine.trainer.check_amp = offline_amp_check
     model = YOLO(cfg.architecture + ".yaml", task="detect")
+    interval = float(os.getenv("ENGINE_TELEMETRY_INTERVAL_SECONDS", "2"))
+    completed, epoch_batches, last_sample, images = 0, 0, 0.0, 0
+    epoch_start = time.monotonic()
+    def start_epoch(trainer):
+        nonlocal epoch_batches, epoch_start
+        epoch_batches, epoch_start = 0, time.monotonic()
+        emit("training", current_epoch=trainer.epoch + 1)
+
+    def on_batch(trainer):
+        nonlocal completed, epoch_batches, last_sample
+        completed += 1
+        epoch_batches += 1
+        now = time.monotonic()
+        if now - last_sample < interval:
+            return
+        last_sample = now
+        check_cuda(trainer, device)
+        emit("training", batch={"current": epoch_batches, "total": len(trainer.train_loader),
+                                "completed": completed, "loss": finite_metrics(trainer.label_loss_items(trainer.loss_items)),
+                                "learning_rate": [float(group["lr"]) for group in trainer.optimizer.param_groups]},
+             resources=device_evidence(device))
+
     def on_epoch(trainer):
-        write_json(job / "progress.json", {
-            "epochs_completed": trainer.epoch + 1, "epochs_requested": cfg.epochs,
-            "metrics": finite_metrics({**trainer.label_loss_items(trainer.tloss), **trainer.metrics}),
-        })
-    model.add_callback("on_model_save", on_epoch)
+        nonlocal images
+        elapsed = time.monotonic() - epoch_start
+        images += len(trainer.train_loader.dataset)
+        emit("saving_checkpoints", epochs_completed=trainer.epoch + 1,
+             images_processed=images, epoch_images_per_second=len(trainer.train_loader.dataset) / max(elapsed, 1e-6),
+             metrics=finite_metrics({**trainer.label_loss_items(trainer.tloss), **trainer.metrics}))
+
+    for event, callback in (("on_train_epoch_start", start_epoch), ("on_train_batch_end", on_batch),
+                            ("on_model_save", on_epoch),
+                            ("on_train_epoch_end", lambda _: emit("validating_epoch"))):
+        model.add_callback(event, callback)
     options = {name: value for name, value in {
         "lr0": cfg.learning_rate, "optimizer": cfg.optimizer, "patience": cfg.patience,
     }.items() if value is not None}
@@ -65,37 +170,41 @@ def training(job, req):
                        mosaic=cfg.augmentation.mosaic, scale=cfg.augmentation.scale,
                        translate=cfg.augmentation.translate)
     result = model.train(data=str(data), epochs=cfg.epochs, imgsz=cfg.image_size, batch=cfg.batch,
-                         seed=cfg.seed, pretrained=False, device=device, workers=0, amp=False,
+                         seed=cfg.seed, pretrained=False, device=device, workers=0, amp=cfg.mixed_precision,
                          plots=False, cache=False, save=True, project=str(job / "runs"), name="train",
                          exist_ok=False, **options)
     check_cuda(model.trainer, device)
+    resources = device_evidence(device)
+    emit("evaluating_model", resources=resources)
     best = Path(model.trainer.best)
     if not best.is_file() or not best.stat().st_size:
-        raise RuntimeError("trainer returned no best checkpoint")
+        raise JobError(Failure.CHECKPOINT_MISSING, "trainer returned no best checkpoint")
     checkpoint = job / "model.pt"
     shutil.copyfile(best, checkpoint)
     last = job / "last.pt"
     shutil.copyfile(model.trainer.last, last)
     if not last.stat().st_size:
-        raise RuntimeError("trainer returned an empty final checkpoint")
+        raise JobError(Failure.CHECKPOINT_MISSING, "trainer returned an empty final checkpoint")
     loaded = YOLO(str(checkpoint), task="detect")
     if list(loaded.names.values()) != cfg.classes:
-        raise RuntimeError("checkpoint class mapping differs from training request")
+        raise JobError(Failure.CHECKPOINT_INTEGRITY, "checkpoint class mapping differs from training request")
     metrics = finite_metrics(result.results_dict)
     progress = json.loads((job / "progress.json").read_text())
     if not metrics:
         raise RuntimeError("trainer returned no finite validation metrics")
+    emit("registering_model", final_metrics=metrics)
     return {"schema_version": "1", "model_id": req["job_id"], "architecture": cfg.architecture,
             "task": "object_detection", "initialization": "scratch", "classes": cfg.classes,
             "model_sha256": sha256(checkpoint), "last_sha256": sha256(last),
             "dataset_sha256": sha256(job / "input.zip"), "epochs_completed": progress["epochs_completed"],
             "last_epoch_metrics": progress["metrics"],
             "dataset_summary": summary, "metrics": metrics, "training_config": cfg.model_dump(),
-            "device": device, "weights_export_enabled": False}
+            "device": device, "resource_usage": resources, "derivation": derivation,
+            "weights_export_enabled": False}
 
 def check_cuda(runtime, device):
     if device != "cpu" and runtime.device.type != "cuda":
-        raise RuntimeError("native execution did not use CUDA")
+        raise JobError(Failure.CUDA_UNAVAILABLE, "native execution did not use CUDA")
 
 def frame_result(model, source, cfg, device, frame_index, timestamp_ms):
     result = model.predict(source=source, imgsz=cfg.image_size, conf=cfg.confidence, iou=cfg.iou,
@@ -110,50 +219,55 @@ def frame_result(model, source, cfg, device, frame_index, timestamp_ms):
                       "bbox": {"x": x1, "y": y1, "width": x2-x1, "height": y2-y1}})
     return {"frame_index": frame_index, "timestamp_ms": timestamp_ms, "image_width": w, "image_height": h, "detections": boxes}
 
-def overlap(a, b):
-    width = max(0, min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"]))
-    height = max(0, min(a["y"] + a["height"], b["y"] + b["height"]) - max(a["y"], b["y"]))
-    intersection = width * height
-    union = a["width"] * a["height"] + b["width"] * b["height"] - intersection
-    return intersection / union if union > 0 else 0
+def edge_duplicate(clipped, complete):
+    width = min(clipped["x"] + clipped["width"], complete["x"] + complete["width"]) - max(clipped["x"], complete["x"])
+    height = min(clipped["y"] + clipped["height"], complete["y"] + complete["height"]) - max(clipped["y"], complete["y"])
+    area = clipped["width"] * clipped["height"]
+    return (area > 0 and area <= complete["width"] * complete["height"]
+            and max(0, width) * max(0, height) >= 0.9 * area)
 
-def tile_origins(length, size, step):
-    edge = max(0, length - size)
-    origins = range(0, edge + 1, step)
-    if len(origins) > 64:
-        raise ValueError("image exceeds the 64-tile limit")
-    return [*origins, edge] if origins[-1] != edge else list(origins)
 
-def tiled_frame(model, frame, cfg, device, index):
+def tiled_frame(model, frame, cfg, device, index, timestamp=0):
     height, width = frame.shape[:2]
     size = cfg.tile_size
     step = size - cfg.tile_overlap
-    xs = tile_origins(width, size, step)
-    ys = tile_origins(height, size, step)
-    if len(xs) * len(ys) > 64:
-        raise ValueError("image exceeds the 64-tile limit")
+    xs = tile_origins(width, size, step, cfg.tile_limit)
+    ys = tile_origins(height, size, step, cfg.tile_limit)
+    if len(xs) * len(ys) > cfg.tile_limit:
+        raise JobError(Failure.DATASET_LIMIT, "frame exceeds tile limit")
     candidates = []
     for y in ys:
         for x in xs:
             tile = frame[y:y + size, x:x + size]
             result = frame_result(model, tile, cfg, device, 0, 0)
             for detection in result["detections"]:
-                detection["bbox"]["x"] += x
-                detection["bbox"]["y"] += y
-                candidates.append(detection)
-            if len(candidates) > 8192:
-                raise ValueError("image exceeds the 8192 tile candidate detection limit")
+                box = detection["bbox"]
+                th, tw = tile.shape[:2]
+                clipped = ((x > 0 and box["x"] <= 1) or (y > 0 and box["y"] <= 1)
+                           or (x+tw < width and box["x"]+box["width"] >= tw-1)
+                           or (y+th < height and box["y"]+box["height"] >= th-1))
+                box["x"] += x
+                box["y"] += y
+                candidates.append((detection, clipped, (x, y)))
+            if len(candidates) > cfg.tile_candidate_limit:
+                raise JobError(Failure.DATASET_LIMIT, "frame exceeds tile candidate detection limit")
     selected = []
     by_class = {}
-    for detection in sorted(candidates, key=lambda row: -row["confidence"]):
+    edge_merge = cfg.tile_merge == "edge_containment"
+    ordered = sorted(candidates, key=lambda row: (edge_merge and row[1], -row[0]["confidence"]))
+    for detection, clipped, origin in ordered:
         boxes = by_class.setdefault(detection["class_id"], [])
-        if any(overlap(detection["bbox"], box) > cfg.iou for box in boxes):
+        if any(overlap(detection["bbox"], kept) > cfg.iou or
+               (edge_merge and clipped and not kept_clipped and origin != kept_origin
+                and edge_duplicate(detection["bbox"], kept))
+               for kept, kept_clipped, kept_origin in boxes):
             continue
-        boxes.append(detection["bbox"])
+        boxes.append((detection["bbox"], clipped, origin))
         selected.append(detection)
         if len(selected) == cfg.max_detections:
             break
-    return {"frame_index": index, "timestamp_ms": 0, "image_width": width, "image_height": height,
+    selected.sort(key=lambda row: -row["confidence"])
+    return {"frame_index": index, "timestamp_ms": timestamp, "image_width": width, "image_height": height,
             "detections": selected, "tiles_processed": len(xs) * len(ys)}
 
 def decode_image(source):
@@ -161,10 +275,13 @@ def decode_image(source):
     import numpy as np
     from PIL import Image
 
-    with Image.open(source) as im:
-        if im.format not in {"JPEG", "PNG"} or im.width * im.height > Image.MAX_IMAGE_PIXELS:
-            raise ValueError("unsupported or oversized image")
-        return cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2BGR)
+    try:
+        with Image.open(source) as im:
+            if im.format not in {"JPEG", "PNG"} or im.width * im.height > Image.MAX_IMAGE_PIXELS:
+                raise ValueError("unsupported or oversized image")
+            return cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2BGR)
+    except (ValueError, OSError, Image.DecompressionBombError) as exc:
+        raise JobError(Failure.MEDIA, "image could not be decoded within limits") from exc
 
 def image_entries(archive):
     entries = archive.infolist()
@@ -180,23 +297,73 @@ def image_entries(archive):
         seen.add(name.casefold())
     return entries
 
+def load_checkpoint(req):
+    checkpoint = Path(req["checkpoint"])
+    if not checkpoint.is_file():
+        raise JobError(Failure.CHECKPOINT_MISSING, "checkpoint missing")
+    if sha256(checkpoint) != req["checkpoint_sha256"]:
+        raise JobError(Failure.CHECKPOINT_INTEGRITY, "checkpoint checksum mismatch")
+    YOLO, device = init_backend()
+    return YOLO(str(checkpoint), task="detect"), device
+
+
+def evaluation(job, req):
+    cfg = Evaluate.model_validate(req["config"])
+    classes = req["model_classes"]
+    data, summary = prepare_dataset(job, classes, cfg.dataset_format, cfg.split)
+    model, device = load_checkpoint(req)
+    prediction = Predict(model_id=cfg.model_id, confidence=0.001, image_size=cfg.image_size,
+                         tile_size=cfg.tile_size, tile_overlap=cfg.tile_overlap)
+    targets = defaultdict(lambda: defaultdict(list))
+    detections = []
+    evaluated = 0
+    started = time.monotonic()
+    for index, image in enumerate(sorted((data.parent / "images" / cfg.split).iterdir())):
+        frame = decode_image(image)
+        height, width = frame.shape[:2]
+        labels = data.parent / "labels" / cfg.split / (image.stem + ".txt")
+        for cls, x, y, w, h in read_boxes(labels, len(classes)):
+            targets[cls][index].append({"x": (x-w/2)*width, "y": (y-h/2)*height,
+                                       "width": w*width, "height": h*height})
+        result = (tiled_frame(model, frame, prediction, device, index) if cfg.tile_size
+                  else frame_result(model, frame, prediction, device, index, 0))
+        detections.extend((row["confidence"], index, row["class_id"], row["bbox"]) for row in result["detections"])
+        if len(detections) > 250000:
+            raise JobError(Failure.DATASET_LIMIT, "evaluation detection limit exceeded")
+        evaluated += 1
+    return {"schema_version": "1", "model_id": cfg.model_id, "model_sha256": req["checkpoint_sha256"],
+            "dataset_sha256": sha256(job / "input.zip"), "evaluation_config": cfg.model_dump(),
+            "confidence_floor": prediction.confidence, "images": evaluated,
+            "annotations": sum(summary[cfg.split]["objects_per_class"]),
+            "metrics": calculate(targets, detections, classes, cfg.confidence, cfg.match_iou),
+            "device": device, "resource_usage": device_evidence(device), "elapsed_seconds": time.monotonic() - started}
+
+
+def validation(job, req):
+    cfg = DatasetSpec.model_validate(req["config"])
+    _, summary = prepare_dataset(job, cfg.classes, cfg.dataset_format)
+    return {"schema_version": "1", "dataset_sha256": sha256(job / "input.zip"), "dataset_summary": summary}
+
+
 def inference(job, req):
     import cv2
+    import resource
     cfg = Predict.model_validate(req["config"])
-    checkpoint = Path(req["checkpoint"])
-    if not checkpoint.is_file() or sha256(checkpoint) != req["checkpoint_sha256"]:
-        raise RuntimeError("checkpoint checksum mismatch")
-    YOLO, device = init_backend()
-    model = YOLO(str(checkpoint), task="detect")
+    loading = time.monotonic()
+    model, device = load_checkpoint(req)
     started = time.monotonic()
     count = 0; truncated = False
+    timing = set()
     with (job / "predictions.jsonl").open("x", encoding="utf-8") as out:
-        def emit(frame, index, timestamp, *, name=None):
+        def emit(frame, index, timestamp, *, name=None, timestamp_source=None):
             nonlocal count
-            result = (tiled_frame(model, frame, cfg, device, index) if cfg.tile_size else
+            result = (tiled_frame(model, frame, cfg, device, index, timestamp) if cfg.tile_size else
                       frame_result(model, frame, cfg, device, index, timestamp))
             if name is not None:
                 result["image_name"] = name
+            if timestamp_source:
+                result["timestamp_source"] = timestamp_source
+                timing.add(timestamp_source)
             out.write(json.dumps(result, allow_nan=False) + "\n")
             count += 1
         if cfg.media_type == "image":
@@ -212,16 +379,15 @@ def inference(job, req):
             with (job / "input.media").open("rb") as media:
                 header=media.read(16)
             if not (header[4:8] == b"ftyp" or (header[:4] == b"RIFF" and header[8:12] == b"AVI ")):
-                raise ValueError("only local MP4/MOV or AVI containers are accepted")
+                raise JobError(Failure.MEDIA, "only local MP4/MOV or AVI containers are accepted")
             # Byte content is validated by the decoder; no URLs or camera streams accepted.
-            cap = cv2.VideoCapture(str(job / "input.media"))
+            cap = cv2.VideoCapture(str(job / "input.media"), cv2.CAP_FFMPEG)
             try:
                 if not cap.isOpened():
-                    raise ValueError("invalid or unsupported video")
+                    raise JobError(Failure.MEDIA, "invalid or unsupported video")
                 fps = cap.get(cv2.CAP_PROP_FPS)
-                if not math.isfinite(fps) or fps <= 0:
-                    raise ValueError("video frame rate unavailable")
                 index = 0
+                previous = 0.0
                 while True:
                     if index >= 100000:
                         truncated = True; break
@@ -229,19 +395,36 @@ def inference(job, req):
                     if not ok:
                         break
                     if frame.shape[0] * frame.shape[1] > 50_000_000:
-                        raise ValueError("oversized video frame")
+                        raise JobError(Failure.MEDIA, "oversized video frame")
+                    pts = cap.get(cv2.CAP_PROP_POS_MSEC)
+                    origin = "container_pts"
+                    if not math.isfinite(pts) or pts < previous or (index > 0 and pts == 0):
+                        if not math.isfinite(fps) or fps <= 0:
+                            raise JobError(Failure.MEDIA, "video presentation time and frame rate unavailable")
+                        pts = max(previous, index * 1000 / fps)
+                        origin = "nominal_frame_rate"
+                    previous = pts
+                    if pts / 1000 > cfg.max_video_seconds:
+                        truncated = True
+                        break
                     if index % cfg.frame_stride == 0:
                         if count >= cfg.max_frames:
                             truncated = True; break
-                        emit(frame, index, round(index * 1000 / fps, 3))
+                        emit(frame, index, round(pts, 3), timestamp_source=origin)
                     index += 1
             finally:
                 cap.release()
     if count == 0:
-        raise ValueError("no decodable frames")
+        raise JobError(Failure.MEDIA, "no decodable frames")
+    elapsed = time.monotonic() - started
+    usage = device_evidence(device)
+    if sys.platform == "linux":
+        usage["peak_resident_bytes"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
     return {"schema_version": "1", "model_id": cfg.model_id, "media_type": cfg.media_type,
             "frames_processed": count, "truncated": truncated, "predictions_format": "jsonl", "predictions_sha256": sha256(job / "predictions.jsonl"),
-            "timestamp_basis": "nominal_frame_rate", "device": device, "elapsed_seconds": time.monotonic() - started,
+            "timestamp_basis": "mixed" if len(timing) > 1 else next(iter(timing), "nominal_frame_rate"),
+            "device": device, "elapsed_seconds": elapsed, "resource_usage": usage,
+            "checkpoint_load_seconds": started - loading, "frames_per_second": count / max(elapsed, 1e-6),
             "model_sha256": req["checkpoint_sha256"]}
 
 def write_json(path, payload):
@@ -253,8 +436,36 @@ def main():
     p = argparse.ArgumentParser(); p.add_argument("job", type=Path); a = p.parse_args()
     job = a.job.resolve(); os.chdir(job)
     req = json.loads((job / "request.json").read_text())
-    result = training(job, req) if req["kind"] == "training" else inference(job, req)
-    write_json(job / "result.json", result)
+    kinds = {"training": (training, Failure.TRAINING), "inference": (inference, Failure.INFERENCE),
+             "evaluation": (evaluation, Failure.EVALUATION), "validation": (validation, Failure.INVALID_DATASET)}
+    run, code = kinds[req["kind"]]
+    try:
+        if sys.platform == "linux" and (parent := os.getenv("ENGINE_PARENT_PID")):
+            import ctypes
+            libc = ctypes.CDLL(None, use_errno=True)
+            if libc.prctl(1, signal.SIGKILL, 0, 0, 0) or os.getppid() != int(parent):
+                raise JobError(Failure.INTERRUPTED, "worker parent unavailable")
+        if memory := int(os.getenv("ENGINE_NATIVE_MEMORY_BYTES", "0")):
+            import resource
+            resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+        if os.getenv("ENGINE_WORKER_SANDBOX") == "landlock":
+            from .sandbox import confine
+            confine(job, req.get("checkpoint"))
+        result = run(job, req)
+        write_json(job / "result.json", result)
+    except Exception as exc:
+        if isinstance(exc, JobError):
+            code = exc.code
+        elif isinstance(exc, (ImportError, ModuleNotFoundError)):
+            code = Failure.RUNTIME_UNAVAILABLE
+        elif isinstance(exc, MemoryError):
+            code = Failure.CPU_MEMORY
+        elif isinstance(exc, OSError) and exc.errno in {errno.ENOSPC, errno.EDQUOT, errno.EFBIG}:
+            code = Failure.STORAGE
+        elif type(exc).__name__ == "OutOfMemoryError" and type(exc).__module__.startswith("torch"):
+            code = Failure.CUDA_MEMORY
+        write_json(job / "failure.json", {"code": code})
+        raise
 
 if __name__ == "__main__":
     main()

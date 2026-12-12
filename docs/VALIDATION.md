@@ -50,3 +50,9 @@ Set `SMOKE_PHP_IMAGE` to a locally available PHP 8.2+ CLI image with cURL and JS
 - Complete image-level and CUDA dependency audits, pin system package inputs, and commission a job isolation and rate-limit policy appropriate for production workloads.
 - Verify the exact publicly retrievable corresponding source for a released image and complete the model-weight and downstream licensing review.
 - Validate real aerial workloads with approved data and evaluate scale, resource exhaustion, retention and workload recovery under load.
+
+## 0.3.0 development checks
+
+The previous development revision was rerun in an isolated Linux ARM64 guest. The original 26 tests and native CPU training/inference smoke passed. A development run then exercised staged upload and evaluation, native tiled training and video inference, simultaneous CPU training and inference, structured rejection and cancellation, restart persistence, and PHP evaluation over HTTP. The subsequent contract suite including the boundary-box comparison passed 31 tests.
+
+The AMD64 and CUDA acceptance modes explicitly refused to start on the ARM64 guest. Record positive acceptance only after real execution on the applicable architecture and device. The development branches carry candidate changes while the stable release gates remain open.

@@ -25,8 +25,8 @@ There are no consumer-specific dependencies. The engine owns training, inference
 
 - [API reference](docs/API.md) and generated OpenAPI (`/openapi.json`)
 - [Dataset format and example](docs/DATASET.md)
-- [Training](docs/TRAINING.md) and [inference](docs/INFERENCE.md)
-- [Architecture](docs/ARCHITECTURE.md) and [deployment](docs/DEPLOYMENT.md)
+- [Training](docs/TRAINING.md), [evaluation](docs/EVALUATION.md) and [inference](docs/INFERENCE.md)
+- [Architecture](docs/ARCHITECTURE.md), [worker pools](docs/WORKERS.md) and [deployment](docs/DEPLOYMENT.md)
 - [Python HTTP client](client/README.md) and [PHP HTTP client](clients/php/README.md)
 - [Security and deployment configuration](docs/SECURITY.md)
 - [Licensing and corresponding-source policy](docs/LICENSING.md)
@@ -47,4 +47,4 @@ The candidate CUDA build uses `--build-arg RUNTIME=cuda`. It requires explicit G
 
 ## Licence
 
-AGPL-3.0-only for the server and its corresponding source, except `client/` (MIT). See [LICENSING](docs/LICENSING.md). The AGPL licence is not a claim of rights in external datasets or a blanket exemption for consumers. Do not publish customer data or private artifacts. The operator must provide the required corresponding source and resolve model-weight licensing before external deployment.
+The server and its corresponding source are AGPL-3.0-only. The independent Python client in `client/` and PHP client in `clients/php/` are MIT-licensed. See [LICENSING](docs/LICENSING.md). The AGPL licence is not a claim of rights in external datasets or a blanket exemption for consumers. Do not publish customer data or private artifacts. The operator must provide the required corresponding source and resolve model-weight licensing before external deployment.

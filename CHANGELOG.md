@@ -1,5 +1,12 @@
 # Change log
 
+## 0.3.0.dev0
+
+- Asynchronous labelled evaluation and dataset validation, with independent confidence-ranked AP and operating-point metrics.
+- Durable job listing, attempt heartbeats, structured failures, staged upload recovery and optional dedicated CPU pools.
+- Split-integrity checks, deterministic training tile derivation, video tiling and per-frame timestamp provenance.
+- Shared CPU/CUDA acceptance harness, CUDA device evidence and an opt-in offline mixed-precision probe.
+
 ## 0.2.0.dev0
 
 - Durable idempotent submissions, per-client queue limits, model checkpoint verification, per-epoch progress, cancellation and offline retention.

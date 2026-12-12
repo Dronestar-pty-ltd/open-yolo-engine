@@ -24,8 +24,8 @@ class FakeModel:
         self.architecture=architecture; self.task=task
         self.names={0: "rectangle"}
     def add_callback(self, event, callback):
-        assert event == "on_model_save"
-        self.on_save = callback
+        if event == "on_model_save":
+            self.on_save = callback
     def train(self,**kw):
         assert self.architecture=='yolov8n.yaml' and self.task=='detect'
         assert kw['pretrained'] is False and kw['amp'] is False
@@ -36,6 +36,7 @@ class FakeModel:
         last = checkpoint.with_name("last.pt")
         last.write_bytes(b"fake-final-checkpoint")
         self.trainer=SimpleNamespace(best=checkpoint, last=last, epoch=0, tloss=.3, metrics={"map": .5},
+                                     train_loader=SimpleNamespace(dataset=list(range(8))),
                                      label_loss_items=lambda loss: {"train/box_loss": loss})
         self.on_save(self.trainer)
         return SimpleNamespace(results_dict={'metric':np.float32(.5),'bad':float('nan')})
@@ -79,7 +80,9 @@ def test_bad_checkpoint_and_nonvideo_rejected(tmp_path,monkeypatch):
     job=tmp_path/'job'; job.mkdir(); model=tmp_path/'checkpoint.pt'; model.write_bytes(b'x')
     (job/'input.media').write_text('#EXTM3U\nhttps://example.org/stream')
     req={'checkpoint':str(model),'checkpoint_sha256':'0'*64,'config':{'model_id':'a'*32,'media_type':'video'}}
-    with pytest.raises(RuntimeError,match='checksum'): runtime.inference(job,req)
+    with pytest.raises(runtime.JobError,match='checksum') as failure:
+        runtime.inference(job,req)
+    assert failure.value.code == runtime.Failure.CHECKPOINT_INTEGRITY
     req['checkpoint_sha256']=runtime.sha256(model)
     with pytest.raises(ValueError,match='only local'): runtime.inference(job,req)
 

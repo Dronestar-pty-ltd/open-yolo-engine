@@ -5,6 +5,37 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v docker >/dev/null || { echo 'BLOCKED: Docker unavailable' >&2; exit 2; }
 docker info >/dev/null || { echo 'BLOCKED: Docker daemon unavailable' >&2; exit 2; }
+runtime="${SMOKE_RUNTIME:-cpu}"
+platform="${SMOKE_PLATFORM:-}"
+device=cpu
+build_args=()
+gpu_args=()
+source_url="${SMOKE_SOURCE_URL:-https://example.org/disposable-synthetic-test}"
+source_args=(-e "ENGINE_SOURCE_URL=$source_url")
+if [ -n "${SMOKE_SOURCE_REVISION:-}" ]; then
+  sha256sum -c SHA256SUMS
+  source_args+=(-e "ENGINE_SOURCE_REVISION=$SMOKE_SOURCE_REVISION")
+  provenance_args=(--label "org.opencontainers.image.revision=$SMOKE_SOURCE_REVISION")
+else
+  provenance_args=()
+fi
+if [ "$runtime" = cuda ]; then
+  platform="${platform:-linux/amd64}"
+  [ "$(uname -sm)" = "Linux x86_64" ] || { echo 'BLOCKED: CUDA requires an isolated native AMD64 Linux host' >&2; exit 2; }
+  [ -n "${SMOKE_GPU:-}" ] || { echo 'BLOCKED: select an authorized NVIDIA device with SMOKE_GPU' >&2; exit 2; }
+  [[ "$SMOKE_GPU" =~ ^([0-9]+|(GPU|MIG)-[A-Fa-f0-9-]+)$ ]] || { echo 'Select exactly one NVIDIA device' >&2; exit 2; }
+  device=0
+  gpu_args=(--gpus "device=$SMOKE_GPU" -e CUDA_VISIBLE_DEVICES=0)
+  build_args=(--build-arg RUNTIME=cuda)
+elif [ "$runtime" != cpu ]; then
+  echo 'Invalid SMOKE_RUNTIME' >&2; exit 2
+fi
+if [ -n "$platform" ]; then
+  build_args+=(--platform "$platform")
+fi
+if [ "$platform" = linux/amd64 ] && [ "$(uname -sm)" != "Linux x86_64" ] && [ "${SMOKE_ALLOW_EMULATION:-0}" != 1 ]; then
+  echo 'BLOCKED: native AMD64 Linux host unavailable' >&2; exit 2
+fi
 # Random identities and returned IDs restrict cleanup to owned resources.
 suffix="$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
 key="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
@@ -35,13 +66,16 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-printf 'BUILD: isolated CPU candidate %s\n' "$tag"
-docker build --tag "$tag" .
+printf 'BUILD: isolated %s candidate %s on %s\n' "$runtime" "$tag" "$(uname -sm)"
+docker build "${build_args[@]}" "${provenance_args[@]}" --tag "$tag" .
 image_created="$(docker image inspect --format '{{.Id}}' "$tag")"
 printf 'IMAGE_ID=%s\n' "$image_created"
 volume_created="$(docker volume create --label "open-yolo-smoke=$suffix" "$volume")"
 container="$(docker run -d --init --network none --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,size=512m --memory "${SMOKE_MEMORY:-3g}" --cpus 4 --pids-limit 512 --shm-size 512m \
-    -v "$volume_created:/data" -e ENGINE_API_KEYS="{\"synthetic\":\"$key\",\"second\":\"$other\"}" -e ENGINE_SOURCE_URL=https://example.org/disposable-synthetic-test -e ENGINE_TIMEOUT_SECONDS=900 "$tag")"
+    "${gpu_args[@]}" "${source_args[@]}" -v "$volume_created:/data" \
+    -e ENGINE_API_KEYS="{\"synthetic\":\"$key\",\"second\":\"$other\"}" -e "ENGINE_DEVICE=$device" \
+    -e "ENGINE_CPU_INFERENCE_WORKERS=${SMOKE_CPU_INFERENCE_WORKERS:-0}" \
+    -e "ENGINE_WORKER_SANDBOX=${SMOKE_SANDBOX:-dedicated}" -e ENGINE_TIMEOUT_SECONDS=900 "$tag")"
 wait_ready() {
   for attempt in $(seq 1 45); do
     if docker exec "$container" python -c 'import urllib.request; assert urllib.request.urlopen("http://127.0.0.1:8080/ready",timeout=2).status==200' >/dev/null 2>&1; then return 0; fi
@@ -53,10 +87,52 @@ wait_ready() {
   return 1
 }
 wait_ready
+if [ -n "${SMOKE_SOURCE_REVISION:-}" ]; then
+  docker exec "$container" python -c '
+import json, os, urllib.request
+with urllib.request.urlopen("http://127.0.0.1:8080/source", timeout=3) as response:
+    body = json.load(response)
+    assert body["revision"] == os.environ["ENGINE_SOURCE_REVISION"]
+    assert body["corresponding_source"] == os.environ["ENGINE_SOURCE_URL"]
+    assert response.headers["Link"] == "<" + body["corresponding_source"] + ">; rel=\"source\""
+print("PINNED_SOURCE_OFFER=PASS")
+'
+fi
+if [ -n "${SMOKE_EVIDENCE_DIR:-}" ]; then
+  mkdir -p "$SMOKE_EVIDENCE_DIR"
+  (umask 077
+   docker exec "$container" python -c 'import urllib.request, sys; sys.stdout.buffer.write(urllib.request.urlopen("http://127.0.0.1:8080/openapi.json", timeout=5).read())' >"$SMOKE_EVIDENCE_DIR/openapi.json"
+   printf 'binary_package\tbinary_version\tsource_package\tsource_version\n' >"$SMOKE_EVIDENCE_DIR/system-packages.tsv"
+   docker exec "$container" dpkg-query -W -f '${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' >>"$SMOKE_EVIDENCE_DIR/system-packages.tsv")
+fi
+if [ -n "${SMOKE_VFR_FILE:-}" ]; then
+  : "${SMOKE_VFR_TIMESTAMPS:?expected probe timestamps are required}"
+  docker cp "$SMOKE_VFR_FILE" "$container:/tmp/road-a-vfr.mp4"
+  docker cp "$SMOKE_VFR_TIMESTAMPS" "$container:/tmp/road-a-vfr.json"
+fi
+if [ "${SMOKE_SANDBOX:-dedicated}" = landlock ]; then
+  docker exec "$container" python -m tests.sandbox_probe
+fi
 # Confirm runtime exists, then execute actual native training and image/video inference.
-docker exec "$container" python -c 'import ultralytics, torch; print("ULTRALYTICS="+ultralytics.__version__,"TORCH="+torch.__version__)'
+docker exec "$container" python -c 'import platform, ultralytics, torch, torchvision; print("PYTHON="+platform.python_version(),"ULTRALYTICS="+ultralytics.__version__,"TORCH="+torch.__version__,"TORCHVISION="+torchvision.__version__,"CUDA="+str(torch.version.cuda))'
+if [ "$runtime" = cuda ]; then
+  docker exec "$container" nvidia-smi --query-gpu=uuid,name,driver_version,memory.total --format=csv
+  docker exec "$container" python -c 'import torch; assert torch.cuda.is_available() and torch.cuda.device_count() == 1'
+fi
+docker exec --workdir /tmp -e PYTHONPATH=/app -e ENGINE_DEVICE=999 "$container" python -c '
+from engine.runtime import init_backend
+from engine.failures import Failure, JobError
+try:
+    init_backend()
+except JobError as exc:
+    assert exc.code == Failure.CUDA_UNAVAILABLE
+    print("INVALID_CUDA_SELECTION=PASS")
+else:
+    raise AssertionError("invalid CUDA selection accepted")
+'
 printf 'RUNNING: native synthetic training, image inference and video inference\n'
-docker exec -e SMOKE_TOKEN="$key" -e SMOKE_OTHER_TOKEN="$other" "$container" python -m tests.real_smoke
+docker exec -e SMOKE_TOKEN="$key" -e SMOKE_OTHER_TOKEN="$other" -e "SMOKE_EXPECTED_DEVICE=$device" \
+    -e "SMOKE_AMP=${SMOKE_AMP:-0}" -e "SMOKE_VFR=${SMOKE_VFR_FILE:+1}" "$container" python -m tests.real_smoke
 docker restart --time 25 "$container" >/dev/null
 wait_ready
 docker exec -e SMOKE_TOKEN="$key" "$container" python -m tests.real_smoke --verify-restart
@@ -65,7 +141,7 @@ if [ "${SMOKE_LEARN:-0}" = 1 ]; then
   docker exec -e SMOKE_TOKEN="$key" "$container" python -m tests.real_smoke --learn || optional_failed=1
 fi
 if [ "${SMOKE_SCALES:-0}" = 1 ]; then
-  docker exec -e SMOKE_TOKEN="$key" "$container" python -m tests.real_smoke --scales || optional_failed=1
+  docker exec -e SMOKE_TOKEN="$key" -e "SMOKE_EXPECTED_DEVICE=$device" "$container" python -m tests.real_smoke --scales || optional_failed=1
 fi
 if [ -n "${SMOKE_PHP_IMAGE:-}" ]; then
   php_fixture="$(mktemp -d)"

@@ -106,9 +106,14 @@ def test_coco_conversion_preserves_coordinates_and_keeps_test_separate(tmp_path,
     archive = tmp_path / "coco.zip"
     box = [12, 20, 24, 20]
     with zipfile.ZipFile(archive, "w") as z:
-        for split in ("train", "val", "test"):
+        for index, split in enumerate(("train", "val", "test")):
+            from PIL import Image
             name = f"{split}.png"
-            z.write(data[1], f"images/{split}/{name}")
+            image = Image.open(data[1]).convert("RGB")
+            image.putpixel((0, 0), (index, 0, 0))
+            encoded = io.BytesIO()
+            image.save(encoded, format="PNG")
+            z.writestr(f"images/{split}/{name}", encoded.getvalue())
             z.writestr(f"annotations/{split}.json", json.dumps({
                 "categories": [{"id": 91, "name": "rectangle"}],
                 "images": [{"id": 7, "file_name": name, "width": 96, "height": 96}],
@@ -117,7 +122,7 @@ def test_coco_conversion_preserves_coordinates_and_keeps_test_separate(tmp_path,
     dest = tmp_path / "out"
     config, summary = materialize(archive, dest, ["rectangle"], dataset_format="coco")
     assert "test: images/test" in config.read_text()
-    assert summary["test"] == {"images": 1, "objects_per_class": [1]}
+    assert summary["test"] == {"images": 1, "objects_per_class": [1], "negative_images": 0}
     for split in summary:
         values = (dest / "labels" / split / f"{split}.txt").read_text().split()
         assert list(map(float, values)) == pytest.approx([0, 24/96, 30/96, 24/96, 20/96])
@@ -278,5 +283,6 @@ def test_missing_backend_fails_closed(cfg,data):
         j=send_train(c,data).json()['id']
         row=wait(c,j)
         assert row['status']=='failed' and c.get('/v1/models',headers=HEAD).json()==[]
+        assert row["error"] == "runtime_unavailable"
         log=(cfg.root/'jobs'/j/'execution.log').read_text()
         assert 'ModuleNotFoundError' in log and 'ultralytics' in log

@@ -2,6 +2,7 @@
 """A deliberately narrow, data-only YOLO detection ZIP format."""
 import math
 import json
+import hashlib
 import re
 import shutil
 import stat
@@ -9,25 +10,28 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from PIL import Image
 import yaml
+from .failures import Failure, JobError
 
 Image.MAX_IMAGE_PIXELS = 50_000_000
 IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,150}$")
 
 def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format="yolo",
-                max_bytes: int = 8 * 1024**3, max_files: int = 50000):
+                max_bytes: int = 8 * 1024**3, max_files: int = 50000,
+                evaluation_split: str | None = None):
     dest.mkdir(parents=True, exist_ok=False)
     splits = ("train", "val", "test")
     images = {split: {} for split in splits}
     labels = {split: {} for split in splits}
     annotations = {}
+    groups = {}
     counts = {split: [0] * len(classes) for split in splits}
     directories = {"images", "labels" if dataset_format == "yolo" else "annotations"}
     seen = set()
     with zipfile.ZipFile(archive) as z:
         items = z.infolist()
         if not items or len(items) > max_files or sum(i.file_size for i in items) > max_bytes:
-            raise ValueError("dataset archive exceeds limits or is empty")
+            raise JobError(Failure.DATASET_LIMIT, "dataset archive exceeds limits or is empty")
         for item in items:
             raw = item.filename
             p = PurePosixPath(raw)
@@ -38,6 +42,14 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format
             if raw.casefold() in seen:
                 raise ValueError("duplicate archive path")
             seen.add(raw.casefold())
+            if raw == "groups.json":
+                if item.is_dir() or item.file_size > 4 * 1024**2:
+                    raise JobError(Failure.DATASET_LIMIT, "invalid group manifest size")
+                groups = json.loads(z.read(item))
+                if not isinstance(groups, dict) or any(not isinstance(group, str) or not NAME.fullmatch(group)
+                                                      for group in groups.values()):
+                    raise ValueError("invalid group manifest")
+                continue
             if item.is_dir():
                 if (parts[0] not in directories or len(parts) > 2
                         or (len(parts) == 2 and (parts[0] == "annotations" or parts[1] not in images))):
@@ -64,13 +76,18 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format
             with z.open(item) as src, target.open("xb") as out:
                 shutil.copyfileobj(src, out)
             target_map[stem] = target
+    content = {}
+    group_splits = {}
+    negatives = {}
     for split in splits:
-        if split == "test" and not (images[split] or labels[split] or split in annotations):
+        required = split == evaluation_split if evaluation_split else split != "test"
+        if not required and not (images[split] or labels[split] or split in annotations):
             continue
         if dataset_format == "coco":
             labels[split] = convert_coco(annotations.get(split), images[split], classes, dest / "labels" / split)
         if not images[split] or set(images[split]) != set(labels[split]):
-            raise ValueError("each split requires images and exactly one label file per image")
+            raise JobError(Failure.INVALID_ANNOTATIONS, "each split requires one label file per image")
+        negatives[split] = 0
         for stem, path in images[split].items():
             label = labels[split][stem]
             if path.stem != label.stem:
@@ -81,23 +98,56 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format
                 im.verify()
             with Image.open(path) as im:
                 im.load()
-            for row in label.read_text(encoding="utf-8").splitlines():
-                if not row.strip():
-                    continue
-                a = row.split()
-                if len(a) != 5 or not a[0].isdigit():
-                    raise ValueError("expected class_id cx cy width height")
-                cls = int(a[0]); x, y, w, h = map(float, a[1:])
-                if cls >= len(classes) or not all(math.isfinite(v) for v in (x,y,w,h)) or not (0 < w <= 1 and 0 < h <= 1 and x-w/2 >= -1e-6 and x+w/2 <= 1+1e-6 and y-h/2 >= -1e-6 and y+h/2 <= 1+1e-6):
-                    raise ValueError("invalid class or normalized box")
+            boxes = read_boxes(label, len(classes))
+            annotation_key = tuple(sorted(boxes))
+            image_key = file_digest(path)
+            previous = content.setdefault(image_key, (split, annotation_key))
+            if previous[0] != split:
+                raise JobError(Failure.DUPLICATE_SPLIT, "identical image occurs in different splits")
+            if previous[1] != annotation_key:
+                raise JobError(Failure.INVALID_ANNOTATIONS, "identical images have conflicting annotations")
+            group = groups.pop(path.relative_to(dest).as_posix(), None)
+            if group is not None and group_splits.setdefault(group, split) != split:
+                raise JobError(Failure.DUPLICATE_SPLIT, "protected image group crosses splits")
+            negatives[split] += not boxes
+            for cls, *_ in boxes:
                 counts[split][cls] += 1
-        if split != "test" and any(n == 0 for n in counts[split]):
-            raise ValueError("each declared class needs a positive example in train and val")
+        if evaluation_split is None and required and any(n == 0 for n in counts[split]):
+            raise JobError(Failure.MISSING_COVERAGE, "each declared class needs a positive example in train and val")
+    if groups:
+        raise ValueError("group manifest references unknown images")
     # Never execute user YAML, external paths, Python or automatic dataset downloads.
     config = dest / "data.yaml"
     paths = {split: f"images/{split}" for split in splits if images[split]}
     config.write_text(yaml.safe_dump({"path": str(dest.resolve()), **paths, "names": classes}, sort_keys=False), encoding="utf-8")
-    return config, {s: {"images": len(images[s]), "objects_per_class": counts[s]} for s in paths}
+    return config, {s: {"images": len(images[s]), "objects_per_class": counts[s],
+                        "negative_images": negatives[s]} for s in paths}
+
+
+def read_boxes(path, classes):
+    boxes = []
+    try:
+        for row in path.read_text(encoding="utf-8").splitlines():
+            if not row.strip():
+                continue
+            values = row.split()
+            if len(values) != 5 or not values[0].isascii() or not values[0].isdigit():
+                raise ValueError("expected class_id cx cy width height")
+            cls = int(values[0])
+            x, y, w, h = map(float, values[1:])
+            if (cls >= classes or not all(math.isfinite(v) for v in (x, y, w, h))
+                    or not (0 < w <= 1 and 0 < h <= 1 and x-w/2 >= -1e-6 and x+w/2 <= 1+1e-6
+                            and y-h/2 >= -1e-6 and y+h/2 <= 1+1e-6)):
+                raise ValueError("invalid class or normalized box")
+            boxes.append((cls, x, y, w, h))
+    except ValueError as exc:
+        raise JobError(Failure.INVALID_ANNOTATIONS, "invalid YOLO labels") from exc
+    return boxes
+
+
+def file_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 def convert_coco(document, images, classes, dest):
     if not isinstance(document, dict):

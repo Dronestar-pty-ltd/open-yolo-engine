@@ -2,6 +2,7 @@
 """Exercises the real backend through HTTP in a disposable isolated container."""
 import argparse
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -35,23 +36,29 @@ def wait_for_running(client, job_id):
 
 def smoke(client, other, root):
     ds, image = make_demo(root)
-    settings = dict(classes=["rectangle"], architecture="yolov8n", epochs=1, image_size=64, batch=2)
+    settings = dict(classes=["rectangle"], architecture="yolov8n", epochs=1, image_size=64, batch=2,
+                    tiles={"width": 128, "height": 128}, mixed_precision=os.getenv("SMOKE_AMP") == "1")
     job = client.train(ds, idempotency_key="native-smoke-training", **settings)
     assert client.train(ds, idempotency_key="native-smoke-training", **settings)["id"] == job["id"]
     trained = client.wait(job["id"], timeout=210, poll=1)
     model_id = trained["model_id"]
+    verify_device(trained)
     assert trained["dataset_summary"]["train"]["images"] == 8
+    assert trained["derivation"]["splits"]["train"]["images"] == 8
     assert EXPECTED_METRICS <= trained["metrics"].keys()
     assert client.progress(job["id"])["progress"]["epochs_completed"] == 1
     assert client.model(model_id) == trained
     artifact = SUMMARY.parent / "jobs" / model_id / "model.pt"
     with artifact.open("rb") as fh:
         assert hashlib.file_digest(fh, "sha256").hexdigest() == trained["model_sha256"]
+    with artifact.with_name("last.pt").open("rb") as fh:
+        assert hashlib.file_digest(fh, "sha256").hexdigest() == trained["last_sha256"]
     from ultralytics import YOLO
     assert YOLO(str(artifact), task="detect").names == {0: "rectangle"}
 
     job = client.infer(image, model_id=model_id, image_size=64, confidence=0.0)
     image_result = client.wait(job["id"], timeout=75, poll=1)
+    verify_device(image_result)
     assert image_result["model_sha256"] == trained["model_sha256"]
     frames = list(client.predictions(job["id"]))
     assert frames == client.predictions_json(job["id"])
@@ -72,6 +79,17 @@ def smoke(client, other, root):
     assert [f["image_name"] for f in batch_frames] == ["wide.png", "small.png"]
     assert [f["tiles_processed"] for f in batch_frames] == [2, 1]
     assert batch_frames[0]["image_width"] == 192
+    if os.getenv("SMOKE_VFR") == "1":
+        from math import isclose
+        expected = json.loads(Path("/tmp/road-a-vfr.json").read_text())
+        video = client.infer("/tmp/road-a-vfr.mp4", model_id=model_id, media_type="video", image_size=64,
+                             tile_size=128, frame_stride=2)
+        measured = client.wait(video["id"], timeout=90, poll=.5)
+        records = client.predictions_json(video["id"])
+        assert measured["timestamp_basis"] == "container_pts"
+        assert [f["frame_index"] for f in records] == list(range(0, len(expected), 2))
+        assert all(isclose(f["timestamp_ms"], want, abs_tol=1) for f, want in zip(records, expected[::2]))
+        print("VARIABLE_FRAME_RATE=" + json.dumps([f["timestamp_ms"] for f in records]), flush=True)
 
     path = root / "video.avi"
     im = cv2.imread(str(image))
@@ -83,12 +101,15 @@ def smoke(client, other, root):
     finally:
         writer.release()
     job = client.infer(path, model_id=model_id, media_type="video", image_size=64,
-                       frame_stride=2, max_frames=3, confidence=0.0, classes=[0])
+                       frame_stride=2, max_frames=3, confidence=0.0, classes=[0], tile_size=128)
     result = client.wait(job["id"], timeout=75, poll=1)
     frames = list(client.predictions(job["id"]))
     assert result["frames_processed"] == 3
     assert [frame["frame_index"] for frame in frames] == [0, 2, 4]
     assert [frame["timestamp_ms"] for frame in frames] == [0, 400, 800]
+    assert all(frame["tiles_processed"] == 1 and frame["timestamp_source"] in
+               {"container_pts", "nominal_frame_rate"} for frame in frames)
+    inference_id = job["id"]
     assert other.models() == []
     for call, argument in ((other.model, model_id), (other.progress, model_id), (other.predictions_json, job["id"])):
         try:
@@ -103,12 +124,21 @@ def smoke(client, other, root):
     failed = client.train(invalid, **settings)
     try:
         client.wait(failed["id"], timeout=45, poll=0.5)
-    except JobFailed:
+    except JobFailed as exc:
         assert client.status(failed["id"])["status"] == "failed"
+        assert exc.code == "invalid_dataset"
     else:
         raise AssertionError("malformed dataset succeeded")
     interrupted = client.train(ds, **(settings | {"epochs": 500}))
     wait_for_running(client, interrupted["id"])
+    if any(worker["kinds"] == ["inference"] for worker in client.resources()["workers"]):
+        simultaneous = client.infer(image, model_id=model_id, image_size=64)
+        report = client.wait(simultaneous["id"], timeout=60, poll=.5)
+        assert client.status(interrupted["id"])["status"] == "running"
+        print("CONCURRENT_INFERENCE=" + json.dumps({
+            "load_seconds": report["checkpoint_load_seconds"], "frames_per_second": report["frames_per_second"],
+            "resource_usage": report["resource_usage"],
+        }), flush=True)
     assert client.cancel(interrupted["id"])["status"] in {"cancelling", "cancelled"}
     try:
         client.wait(interrupted["id"], timeout=30, poll=0.5)
@@ -120,12 +150,58 @@ def smoke(client, other, root):
     for row in (failed, interrupted):
         folder = SUMMARY.parent / "jobs" / row["id"]
         assert not any((folder / name).exists() for name in ("input.zip", "dataset", "runs", "model.pt"))
+    client.delete_job(failed["id"])
+    assert client.resources()["workers"]
+    assert client.job_resources(model_id)["attempt"]["ended"] is not None
+    assert client.jobs(kind="training", limit=1)["jobs"]
+
+    eval_archive = root / "held-out.zip"
+    img, box = rectangle(random.Random(271))
+    with zipfile.ZipFile(eval_archive, "w") as z:
+        buffer = io.BytesIO()
+        img.save(buffer, format="PNG")
+        z.writestr("images/test/positive.png", buffer.getvalue())
+        x, y, w, h = (box[k] for k in ("x", "y", "width", "height"))
+        z.writestr("labels/test/positive.txt", f"0 {(x+w/2)/96} {(y+h/2)/96} {w/96} {h/96}")
+        buffer = io.BytesIO()
+        Image.new("RGB", (96, 96)).save(buffer, format="PNG")
+        z.writestr("images/test/negative.png", buffer.getvalue())
+        z.writestr("labels/test/negative.txt", "")
+    blob = eval_archive.read_bytes()
+    upload = client.start_upload(len(blob), hashlib.sha256(blob).hexdigest())["id"]
+    cut = len(blob)//2
+    client.upload_chunk(upload, 0, blob[:cut])
+    assert client.upload_status(upload)["offset"] == cut
+    client.upload_chunk(upload, cut, blob[cut:])
+    assert client.complete_upload(upload)["state"] == "ready"
+    eval_cfg = {"model_id": model_id, "split": "test", "image_size": 64, "tile_size": 128}
+    evaluation = client.submit_upload(upload, "evaluation", **eval_cfg)
+    assessed = client.wait(evaluation["id"], timeout=90, poll=.5)
+    assert assessed["images"] == 2 and assessed["annotations"] == 1
+    assert assessed["dataset_sha256"] == hashlib.sha256(blob).hexdigest()
+    assert assessed["model_sha256"] == trained["model_sha256"]
+    assert {"map50", "map50_95", "precision", "recall", "f1", "per_class"} <= assessed["metrics"].keys()
+    client.delete_upload(upload)
+    check = client.validate_dataset(ds, classes=["rectangle"])
+    assert client.wait(check["id"], timeout=60, poll=.5)["dataset_summary"]["val"]["images"] == 4
     SUMMARY.write_text(json.dumps({"model_id": model_id, "model_sha256": trained["model_sha256"],
-                                   "inference_job_id": job["id"]}))
+                                   "inference_job_id": inference_id}))
+    print("NATIVE_EVALUATION=" + json.dumps(assessed["metrics"]), flush=True)
     print("NATIVE_MODEL=" + json.dumps({"architecture": trained["architecture"], "device": trained["device"],
           "model_sha256": trained["model_sha256"], "metrics": trained["metrics"],
-          "last_epoch_metrics": trained["last_epoch_metrics"]}), flush=True)
+          "last_epoch_metrics": trained["last_epoch_metrics"], "resource_usage": trained["resource_usage"]}), flush=True)
     print("REAL_NATIVE_TRAIN_IMAGE_VIDEO_FAILURE_CANCEL_ISOLATION=PASS", flush=True)
+
+
+def verify_device(result):
+    expected = os.getenv("SMOKE_EXPECTED_DEVICE", "cpu")
+    evidence = result["resource_usage"]
+    assert result["device"] == expected
+    if expected == "cpu":
+        assert evidence["device_type"] == "cpu"
+    else:
+        assert evidence["device_type"] == "cuda" and evidence["logical_index"] == 0
+        assert evidence["peak_allocated_bytes"] > 0 and evidence["torch_cuda"]
 
 
 def verify_restart(client):
@@ -185,9 +261,11 @@ def scales(client, root):
         job = client.train(dataset, architecture=arch, classes=["rectangle"], epochs=1, image_size=64,
                            batch=2, optimizer="SGD")
         model = client.wait(job["id"], timeout=540, poll=2)
+        verify_device(model)
         assert EXPECTED_METRICS <= model["metrics"].keys()
         prediction = client.infer(image, model_id=model["model_id"], image_size=64, confidence=0.0)
         result = client.wait(prediction["id"], timeout=60, poll=1)
+        verify_device(result)
         assert result["frames_processed"] == 1 and result["model_sha256"] == model["model_sha256"]
         print("NATIVE_SCALE=" + arch + " PASS " + model["model_sha256"], flush=True)
 

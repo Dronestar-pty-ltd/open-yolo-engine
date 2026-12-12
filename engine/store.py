@@ -16,6 +16,11 @@ class Store:
                 fingerprint TEXT NOT NULL, job_id TEXT NOT NULL,
                 PRIMARY KEY (owner,kind,key)
             )""")
+            c.execute("""CREATE TABLE IF NOT EXISTS attempts (
+                id TEXT PRIMARY KEY, job_id TEXT NOT NULL UNIQUE, worker TEXT NOT NULL,
+                device TEXT NOT NULL, started REAL NOT NULL, heartbeat REAL NOT NULL, ended REAL
+            )""")
+            c.execute("CREATE INDEX IF NOT EXISTS job_history ON jobs(owner, created DESC, id DESC)")
 
     @contextmanager
     def conn(self):
@@ -54,23 +59,63 @@ class Store:
             r = c.execute("SELECT * FROM jobs WHERE id=? AND owner=?", (job_id, owner)).fetchone()
             return dict(r) if r else None
 
+    def exists(self, job_id):
+        with self.conn() as c:
+            return c.execute("SELECT 1 FROM jobs WHERE id=?", (job_id,)).fetchone() is not None
+
     def list_models(self, owner):
         with self.conn() as c:
             return [dict(r) for r in c.execute("SELECT * FROM jobs WHERE owner=? AND kind='training' AND status='succeeded' ORDER BY created", (owner,))]
 
-    def claim(self):
+    def list_jobs(self, owner, kind, status, before, limit):
+        terms, args = ["owner=?", "status!='purging'"], [owner]
+        if kind:
+            terms.append("kind=?")
+            args.append(kind)
+        if status:
+            terms.append("status=?")
+            args.append(status)
+        if before:
+            terms.append("(created,id) < (?,?)")
+            args.extend(before)
+        with self.conn() as c:
+            return [dict(row) for row in c.execute(
+                f"SELECT * FROM jobs WHERE {' AND '.join(terms)} ORDER BY created DESC,id DESC LIMIT ?",
+                (*args, limit))]
+
+    def claim(self, kinds=None, *, attempt=None, worker=None, device="cpu"):
         with self.conn() as c:
             c.execute("BEGIN IMMEDIATE")
-            r = c.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY created,id LIMIT 1").fetchone()
+            clause = f" AND kind IN ({','.join('?' for _ in kinds)})" if kinds else ""
+            r = c.execute("SELECT * FROM jobs WHERE status='queued'" + clause + " ORDER BY created,id LIMIT 1",
+                          kinds or ()).fetchone()
             if r:
-                c.execute("UPDATE jobs SET status='running',updated=? WHERE id=?", (time.time(), r["id"]))
+                now = time.time()
+                c.execute("UPDATE jobs SET status='running',updated=? WHERE id=?", (now, r["id"]))
+                if attempt:
+                    c.execute("INSERT INTO attempts VALUES (?,?,?,?,?,?,NULL)",
+                              (attempt, r["id"], worker, device, now, now))
                 return dict(r)
         return None
 
+    def heartbeat(self, job_id):
+        with self.conn() as c:
+            c.execute("UPDATE attempts SET heartbeat=? WHERE job_id=? AND ended IS NULL", (time.time(), job_id))
+
+    def attempt(self, job_id):
+        with self.conn() as c:
+            row = c.execute("SELECT id,device,started,heartbeat,ended FROM attempts WHERE job_id=?",
+                            (job_id,)).fetchone()
+            return dict(row) if row else None
+
     def finish(self, job_id, status, error=None):
         with self.conn() as c:
-            return bool(c.execute("UPDATE jobs SET status=?,updated=?,error=? WHERE id=? AND status='running'",
-                                  (status, time.time(), error, job_id)).rowcount)
+            now = time.time()
+            changed = c.execute("UPDATE jobs SET status=?,updated=?,error=? WHERE id=? AND status='running'",
+                                (status, now, error, job_id)).rowcount
+            if changed:
+                c.execute("UPDATE attempts SET ended=? WHERE job_id=?", (now, job_id))
+            return bool(changed)
 
     def request_cancellation(self, job_id, owner):
         with self.conn() as c:
@@ -84,30 +129,40 @@ class Store:
         with self.conn() as c:
             c.execute("UPDATE jobs SET status='cancelled',updated=? WHERE id=? AND status='cancelling'",
                       (time.time(), job_id))
+            c.execute("UPDATE attempts SET ended=? WHERE job_id=? AND ended IS NULL", (time.time(), job_id))
 
     def recover(self):
         with self.conn() as c:
             c.execute("BEGIN IMMEDIATE")
             interrupted = c.execute("SELECT id,status FROM jobs WHERE status IN ('running','cancelling')").fetchall()
             c.execute("UPDATE jobs SET status='failed',updated=?,error='interrupted_execution' WHERE status='running'", (time.time(),))
+            c.execute("UPDATE attempts SET ended=? WHERE ended IS NULL", (time.time(),))
             return [dict(row) for row in interrupted]
+
+    def mark_deleted(self, job_id, owner):
+        with self.conn() as c:
+            return bool(c.execute("""UPDATE jobs SET status='purging' WHERE id=? AND owner=?
+                AND (status IN ('failed','cancelled') OR (status='succeeded' AND kind IN ('evaluation','validation')))""",
+                (job_id, owner)).rowcount)
 
     def mark_expired(self, cutoff, include_models):
         with self.conn() as c:
             c.execute("BEGIN IMMEDIATE")
-            if include_models and c.execute("""SELECT 1 FROM jobs WHERE kind='inference'
+            if include_models and c.execute("""SELECT 1 FROM jobs WHERE kind IN ('inference','evaluation')
                 AND status IN ('queued','running','cancelling') LIMIT 1""").fetchone():
                 raise ValueError("finish or cancel pending inference before purging models")
             where = """updated < ? AND status IN ('succeeded','failed','cancelled')
-                AND (? OR kind='inference' OR status!='succeeded')"""
+                AND (? OR kind!='training' OR status!='succeeded')"""
             return c.execute(f"UPDATE jobs SET status='purging' WHERE {where}",
                              (cutoff, include_models)).rowcount
 
-    def purge_pending(self, directory):
+    def purge_pending(self, directory, job_id=None):
         import shutil
 
         with self.conn() as c:
-            rows = c.execute("SELECT id FROM jobs WHERE status='purging'").fetchall()
+            condition = " AND id=?" if job_id else ""
+            rows = c.execute("SELECT id FROM jobs WHERE status='purging'" + condition,
+                             (job_id,) if job_id else ()).fetchall()
         for (job_id,) in rows:
             if len(job_id) != 32 or any(ch not in "0123456789abcdef" for ch in job_id):
                 raise ValueError("invalid job ID in persistent state")
@@ -117,5 +172,6 @@ class Store:
                 pass
             with self.conn() as c:
                 c.execute("DELETE FROM submissions WHERE job_id=?", (job_id,))
+                c.execute("DELETE FROM attempts WHERE job_id=?", (job_id,))
                 c.execute("DELETE FROM jobs WHERE id=? AND status='purging'", (job_id,))
         return len(rows)

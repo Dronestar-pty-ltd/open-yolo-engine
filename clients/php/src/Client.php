@@ -40,6 +40,32 @@ final class Client
     public function progress(string $id): array { return $this->json('/v1/jobs/' . self::id($id) . '/progress'); }
     public function result(string $id): array { return $this->json('/v1/jobs/' . self::id($id) . '/result'); }
     public function cancel(string $id): array { return $this->json('/v1/jobs/' . self::id($id) . '/cancel', 'POST'); }
+    public function jobs(array $filters = []): array { return $this->json('/v1/jobs?' . http_build_query($filters)); }
+    public function resources(): array { return $this->json('/v1/resources'); }
+    public function jobResources(string $id): array { return $this->json('/v1/jobs/' . self::id($id) . '/resources'); }
+    public function deleteJob(string $id): void { $this->request('/v1/jobs/' . self::id($id), 'DELETE', null, null); }
+
+    public function startUpload(int $size, string $sha256): array
+    {
+        return $this->jsonBody('/v1/uploads', ['size' => $size, 'sha256' => $sha256]);
+    }
+    public function uploadStatus(string $id): array { return $this->json('/v1/uploads/' . self::id($id)); }
+    public function uploadChunk(string $id, int $offset, string $data): array
+    {
+        return $this->json('/v1/uploads/' . self::id($id), 'PATCH', $data, headers: [
+            'Content-Type: application/octet-stream', 'Upload-Offset: ' . $offset,
+            'Upload-Sha256: ' . hash('sha256', $data),
+        ]);
+    }
+    public function completeUpload(string $id): array { return $this->json('/v1/uploads/' . self::id($id) . '/complete', 'POST'); }
+    public function deleteUpload(string $id): void { $this->request('/v1/uploads/' . self::id($id), 'DELETE', null, null); }
+    public function submitUpload(string $id, string $kind, array $config, ?string $key = null): array
+    {
+        if (!in_array($kind, ['training', 'evaluation', 'validation'], true)) {
+            throw new \InvalidArgumentException('Invalid staged dataset job kind');
+        }
+        return $this->jsonBody('/v1/uploads/' . self::id($id) . '/jobs/' . $kind, $config, $key);
+    }
 
     public function train(string $archive, array $config, ?string $key = null): array
     {
@@ -49,6 +75,16 @@ final class Client
     public function infer(string $media, array $config, ?string $key = null): array
     {
         return $this->upload('inference', 'media', $media, $config, $key);
+    }
+
+    public function evaluate(string $archive, array $config, ?string $key = null): array
+    {
+        return $this->upload('evaluation', 'dataset', $archive, $config, $key);
+    }
+
+    public function validateDataset(string $archive, array $config, ?string $key = null): array
+    {
+        return $this->upload('datasets/validation', 'dataset', $archive, $config, $key);
     }
 
     public function wait(string $id, float $timeout = 3600, float $interval = 2): array
@@ -119,16 +155,27 @@ final class Client
         ], $key);
     }
 
-    private function json(string $path, string $method = 'GET', ?array $fields = null, ?string $key = null): array
+    private function jsonBody(string $path, array $config, ?string $key = null): array
     {
-        return json_decode($this->request($path, $method, $fields, $key), true, flags: JSON_THROW_ON_ERROR);
+        return $this->json($path, 'POST', json_encode((object) $config, JSON_THROW_ON_ERROR), $key,
+                           ['Content-Type: application/json']);
     }
 
-    private function request(string $path, string $method, ?array $fields, ?string $key, $file = null): string
+    private function json(string $path, string $method = 'GET', array|string|null $fields = null,
+                          ?string $key = null, array $headers = []): array
+    {
+        return json_decode($this->request($path, $method, $fields, $key, headers: $headers), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function request(string $path, string $method, array|string|null $fields, ?string $key, $file = null,
+                             array $headers = []): string
     {
         $curl = curl_init($this->baseUrl . $path);
-        $headers = ['Authorization: Bearer ' . $this->token];
+        $headers[] = 'Authorization: Bearer ' . $this->token;
         if ($key !== null) {
+            if (!preg_match('/^[A-Za-z0-9._~-]{1,128}$/D', $key)) {
+                throw new \InvalidArgumentException('Invalid idempotency key');
+            }
             $headers[] = 'Idempotency-Key: ' . $key;
         }
         $options = [
