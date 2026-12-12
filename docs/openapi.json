@@ -1,0 +1,583 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Open YOLO Engine",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Ready",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/source": {
+      "get": {
+        "summary": "Source",
+        "operationId": "source_source_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/capabilities": {
+      "get": {
+        "summary": "Capabilities",
+        "operationId": "capabilities_v1_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/training/jobs": {
+      "post": {
+        "summary": "Train",
+        "operationId": "train_v1_training_jobs_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_train_v1_training_jobs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-config-json-schema": {
+          "additionalProperties": false,
+          "properties": {
+            "architecture": {
+              "default": "yolov8n",
+              "enum": [
+                "yolov8n",
+                "yolov8s",
+                "yolov8m",
+                "yolov8l",
+                "yolov8x"
+              ],
+              "title": "Architecture",
+              "type": "string"
+            },
+            "classes": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 1000,
+              "minItems": 1,
+              "title": "Classes",
+              "type": "array"
+            },
+            "epochs": {
+              "default": 50,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Epochs",
+              "type": "integer"
+            },
+            "image_size": {
+              "default": 640,
+              "maximum": 2048,
+              "minimum": 64,
+              "multipleOf": 32,
+              "title": "Image Size",
+              "type": "integer"
+            },
+            "batch": {
+              "default": 8,
+              "maximum": 128,
+              "minimum": 1,
+              "title": "Batch",
+              "type": "integer"
+            },
+            "seed": {
+              "default": 0,
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "Seed",
+              "type": "integer"
+            },
+            "initialization": {
+              "const": "scratch",
+              "default": "scratch",
+              "title": "Initialization",
+              "type": "string"
+            }
+          },
+          "required": [
+            "classes"
+          ],
+          "title": "Train",
+          "type": "object"
+        }
+      }
+    },
+    "/v1/inference/jobs": {
+      "post": {
+        "summary": "Predict",
+        "operationId": "predict_v1_inference_jobs_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_predict_v1_inference_jobs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-config-json-schema": {
+          "additionalProperties": false,
+          "properties": {
+            "model_id": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Model Id",
+              "type": "string"
+            },
+            "media_type": {
+              "default": "image",
+              "enum": [
+                "image",
+                "video"
+              ],
+              "title": "Media Type",
+              "type": "string"
+            },
+            "confidence": {
+              "default": 0.25,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Confidence",
+              "type": "number"
+            },
+            "iou": {
+              "default": 0.7,
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "Iou",
+              "type": "number"
+            },
+            "image_size": {
+              "default": 640,
+              "maximum": 2048,
+              "minimum": 64,
+              "multipleOf": 32,
+              "title": "Image Size",
+              "type": "integer"
+            },
+            "frame_stride": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Frame Stride",
+              "type": "integer"
+            },
+            "max_frames": {
+              "default": 1000,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Max Frames",
+              "type": "integer"
+            },
+            "max_detections": {
+              "default": 300,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Max Detections",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "model_id"
+          ],
+          "title": "Predict",
+          "type": "object"
+        }
+      }
+    },
+    "/v1/jobs/{job_id}": {
+      "get": {
+        "summary": "Status",
+        "operationId": "status_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/jobs/{job_id}/result": {
+      "get": {
+        "summary": "Result",
+        "operationId": "result_v1_jobs__job_id__result_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/jobs/{job_id}/predictions": {
+      "get": {
+        "summary": "Predictions",
+        "operationId": "predictions_v1_jobs__job_id__predictions_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/models": {
+      "get": {
+        "summary": "Models",
+        "operationId": "models_v1_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/v1/models/{model_id}": {
+      "get": {
+        "summary": "Model Info",
+        "operationId": "model_info_v1_models__model_id__get",
+        "parameters": [
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Model Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_predict_v1_inference_jobs_post": {
+        "properties": {
+          "config": {
+            "type": "string",
+            "title": "Config"
+          },
+          "media": {
+            "type": "string",
+            "format": "binary",
+            "title": "Media"
+          }
+        },
+        "type": "object",
+        "required": [
+          "config",
+          "media"
+        ],
+        "title": "Body_predict_v1_inference_jobs_post"
+      },
+      "Body_train_v1_training_jobs_post": {
+        "properties": {
+          "config": {
+            "type": "string",
+            "title": "Config"
+          },
+          "dataset": {
+            "type": "string",
+            "format": "binary",
+            "title": "Dataset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "config",
+          "dataset"
+        ],
+        "title": "Body_train_v1_training_jobs_post"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
