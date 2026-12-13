@@ -81,6 +81,32 @@ def test_result_version_marker_alone_cannot_publish(cfg, data):
         assert client.get(f"/v1/jobs/{job}/result", headers=HEAD).status_code == 409
         assert client.get("/v1/models", headers=HEAD).json() == []
 
+
+def test_readiness_retries_one_transient_probe_timeout(cfg, monkeypatch):
+    from engine import app as engine_app
+
+    calls = []
+    monkeypatch.setattr(engine_app.importlib.util, "find_spec", lambda _: object())
+
+    def allocate(arguments, **options):
+        calls.append(options["timeout"])
+        if len(calls) == 1:
+            raise engine_app.subprocess.TimeoutExpired(arguments, options["timeout"])
+        return engine_app.subprocess.CompletedProcess(arguments, 0)
+
+    monkeypatch.setattr(engine_app.subprocess, "run", allocate)
+    with TestClient(create_app(cfg, synthetic_runner)) as client:
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            ready = client.get("/ready")
+            if ready.status_code == 200:
+                break
+            time.sleep(.03)
+        assert ready.status_code == 200
+        assert ready.json()["device_available"] is True
+        assert ready.json()["native_execution_verified"] is False
+        assert calls == [45, 45]
+
 def test_full_api_path(cfg,data):
     with TestClient(create_app(cfg,synthetic_runner)) as c:
         assert c.get("/health").status_code==200

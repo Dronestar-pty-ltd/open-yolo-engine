@@ -272,8 +272,7 @@ def create_app(cfg: Config, runner=run_native):
                                                        "NVIDIA_VISIBLE_DEVICES") if name in os.environ}
             env.update(HOME=scratch, TMPDIR=scratch, YOLO_CONFIG_DIR=scratch, YOLO_AUTOINSTALL="false",
                        YOLO_OFFLINE="true", PYTHONPATH=str(Path(__file__).resolve().parents[1]))
-            try:
-                probe = subprocess.run([sys.executable, "-c", """
+            expression = """
 import sys
 import torch
 import torchvision
@@ -287,11 +286,20 @@ try:
     assert tensor.device.type == placement.split(":")[0] and tensor.item() == 1
 except Exception:
     sys.exit(5)
-""", cfg.device], env=env, cwd=scratch, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-            except (OSError, subprocess.TimeoutExpired):
+"""
+            for _ in range(2):
+                if stop.is_set():
+                    return
+                try:
+                    probe = subprocess.run([sys.executable, "-c", expression, cfg.device], env=env, cwd=scratch,
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
+                except subprocess.TimeoutExpired:
+                    continue
+                except OSError:
+                    return
+                runtime_readiness.update(dependency_compatible=probe.returncode in {0, 5},
+                                         device_available=probe.returncode == 0)
                 return
-            runtime_readiness.update(dependency_compatible=probe.returncode in {0, 5},
-                                     device_available=probe.returncode == 0)
 
     @asynccontextmanager
     async def lifespan(app):

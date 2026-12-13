@@ -116,10 +116,10 @@ running_image="$(docker inspect --format '{{.Image}}' "$container")"
 [ "$running_image" = "$image_created" ]
 printf 'RUNNING_IMAGE_ID=%s\n' "$running_image"
 wait_ready() {
-  for attempt in $(seq 1 45); do
+  for attempt in $(seq 1 60); do
     if docker exec "$container" python -c 'import urllib.request; assert urllib.request.urlopen("http://127.0.0.1:8080/ready",timeout=2).status==200' >/dev/null 2>&1; then return 0; fi
     if [ "$(docker inspect --format '{{.State.Running}}' "$container")" != true ]; then break; fi
-    printf 'Waiting for isolated API startup (%s/45)\n' "$attempt"
+    printf 'Waiting for isolated API startup (%s/60)\n' "$attempt"
     sleep 2
   done
   echo 'FAIL: service did not become ready' >&2
