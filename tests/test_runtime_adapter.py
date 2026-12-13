@@ -4,8 +4,9 @@
 These tests explicitly do not establish real YOLO training or detection quality.
 """
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 import json
+import sys
 import zipfile
 import cv2
 import numpy as np
@@ -95,6 +96,17 @@ def test_presentation_timestamp_duplicate_and_fallback():
     with pytest.raises(runtime.JobError) as rejected:
         runtime.video_timestamp(float("nan"), 0, 5, 120.0)
     assert rejected.value.code == runtime.Failure.MEDIA
+
+
+def test_confined_label_scan_keeps_order_and_upstream_call_signature(monkeypatch):
+    ultralytics = ModuleType("ultralytics")
+    data = ModuleType("ultralytics.data")
+    data.dataset = SimpleNamespace(ThreadPool=None)
+    monkeypatch.setitem(sys.modules, "ultralytics", ultralytics)
+    monkeypatch.setitem(sys.modules, "ultralytics.data", data)
+    runtime.configure_confined_label_scans()
+    with data.dataset.ThreadPool(2) as pool:
+        assert list(pool.imap(func=abs, iterable=[-3, -1, -2])) == [3, 1, 2]
 
 def test_tiled_coordinates_and_class_aware_reconciliation(monkeypatch):
     def predict(model, tile, cfg, device, index, timestamp):

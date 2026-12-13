@@ -108,6 +108,19 @@ def offline_amp_check(model):
             module.training = training
 
 
+def configure_confined_label_scans():
+    from concurrent.futures import ThreadPoolExecutor
+    from ultralytics.data import dataset
+
+    class LabelScanPool(ThreadPoolExecutor):
+        def imap(self, func, iterable):
+            return self.map(func, iterable)
+
+    # Ultralytics 8.3.235 creates a POSIX semaphore for this scan even with zero
+    # data loader processes. The scan only needs ordered thread mapping.
+    dataset.ThreadPool = LabelScanPool
+
+
 def training(job, req):
     cfg = Train.model_validate(req["config"])
     progress_path = job / "progress.json"
@@ -128,6 +141,8 @@ def training(job, req):
                                   cfg.classes, cfg.tiles, cfg.seed)
     emit("initialising_model")
     YOLO, device = init_backend()
+    if os.getenv("ENGINE_WORKER_SANDBOX") == "landlock":
+        configure_confined_label_scans()
     if cfg.mixed_precision:
         if device == "cpu":
             raise JobError(Failure.CUDA_UNAVAILABLE, "mixed precision requires CUDA")
