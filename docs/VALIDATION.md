@@ -28,7 +28,7 @@ A separate YOLOv8n run used 48 training images and 12 validation images for 60 e
 Run the contract tests in an isolated Python 3.12 environment using the HTTP, image and test dependencies. The missing-backend test is conditional on the absence of Ultralytics.
 
 ```sh
-python -m pytest -q -p no:cacheprovider tests/test_contracts.py tests/test_runtime_adapter.py
+python -m pytest -q -p no:cacheprovider tests/test_contracts.py tests/test_runtime_adapter.py tests/test_advanced.py
 bash -n tests/docker-smoke.sh
 ```
 
@@ -56,3 +56,9 @@ Set `SMOKE_PHP_IMAGE` to a locally available PHP 8.2+ CLI image with cURL and JS
 The previous development revision was rerun in an isolated Linux ARM64 guest. The original 26 tests and native CPU training/inference smoke passed. A development run then exercised staged upload and evaluation, native tiled training and video inference, simultaneous CPU training and inference, structured rejection and cancellation, restart persistence, and PHP evaluation over HTTP. The subsequent contract suite including the boundary-box comparison passed 31 tests.
 
 The AMD64 and CUDA acceptance modes explicitly refused to start on the ARM64 guest. Record positive acceptance only after real execution on the applicable architecture and device. The development branches carry candidate changes while the stable release gates remain open.
+
+## Candidate acceptance extensions
+
+The native harness verifies held-out classification, renamed-data rejection, ordinary and tiled prediction parity, and post-restart retention. Use `SMOKE_INTERRUPT=1` on the disposable Linux system to interrupt the test's specific native training process. Use `SMOKE_MULTITILE=1` for the controlled 512-pixel, three-class learning comparison. Its predeclared thresholds are held-out mAP50 ≥ 0.30, recall ≥ 0.25 and at least one correct detection per class for each configuration. Its log includes dataset and checkpoint hashes, split derivation, grouped recall counts, native metrics, timing and memory measurements.
+
+With `pycocotools` installed in an independent test environment, run `python -m pytest -q tests/test_coco_reference.py` to compare the supported 101-point AP calculation against COCOeval on the included fixtures.

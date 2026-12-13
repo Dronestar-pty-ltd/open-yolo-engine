@@ -11,7 +11,7 @@ Any HTTP client
     |  REST /v1, multipart files and JSON
     v
 FastAPI + bearer credentials + SQLite job/model state
-    |  single durable worker, per-job directory, subprocess deadline
+    |  configurable execution pools, per-job directory, subprocess deadline
     v
 Native YOLOv8 trainer / predictor
     |  private checkpoint + metrics / prediction NDJSON

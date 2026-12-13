@@ -7,7 +7,7 @@ The service generates an OpenAPI schema at `GET /openapi.json` and documentation
 | Method | Path | Function |
 | --- | --- | --- |
 | GET | `/health` | Process liveness, not model readiness. |
-| GET | `/ready` | Whether the runtime package is installed; does not certify successful execution. |
+| GET | `/ready` | Storage, workers, dependency imports and startup allocation on the configured device. |
 | GET | `/source` | Corresponding-source URL and licence. |
 | GET | `/v1/capabilities` | Configured device, architectures, input types and limits. |
 | POST | `/v1/training/jobs` | Submit a dataset archive and training settings. |
@@ -19,6 +19,7 @@ The service generates an OpenAPI schema at `GET /openapi.json` and documentation
 | GET | `/v1/jobs/{job_id}/predictions` | Stream predictions as NDJSON or a JSON array. |
 | GET | `/v1/models` | List caller-owned successful training artifacts. |
 | GET | `/v1/models/{model_id}` | Read metadata of one model. |
+| DELETE | `/v1/models/{model_id}` | Retire a model without active jobs and remove its checkpoints. |
 
 ## Training
 
@@ -72,7 +73,7 @@ The engine creates a trusted dataset YAML and trains the selected architecture f
 | max_frames | Maximum returned sampled frames, 1–10000, default 1000. |
 | max_detections | Per-frame cap, 1–1000, default 300. |
 | classes | Optional list of unique zero-based class IDs from this model. |
-| tile_size | Optional multiple of 32 from 128 to 2048 for `image` and `images`. |
+| tile_size | Optional multiple of 32 from 128 to 2048 for images or video frames. |
 | tile_overlap | Optional overlap in pixels, from 0 through 1024 and less than `tile_size`. Default 0. |
 
 ```bash
@@ -102,11 +103,12 @@ On restart, interrupted running jobs become failed, interrupted cancellations co
 
 ## Evaluation, validation and queue administration
 
-- `POST /v1/evaluation/jobs` accepts multipart `dataset` and JSON `config`. Use `model_id`, `split`, `dataset_format`, `confidence`, `match_iou`, `image_size` and optional inference tile settings. Results use the ordinary job result route. See [evaluation](EVALUATION.md).
+- `POST /v1/evaluation/jobs` accepts multipart `dataset` and JSON `config`. Set `model_id`, choose a split and pass the shared detection settings. Results include the effective policy, its digest, a prediction-sequence digest and the data provenance classification. See [evaluation](EVALUATION.md).
 - `POST /v1/datasets/validation/jobs` accepts the same multipart fields with `classes` and optional `dataset_format`. The completed result contains the archive hash and split summary.
 - `GET /v1/jobs` accepts optional `kind`, `status`, `limit` and opaque `cursor`. Follow `next_cursor` in the returned page to continue the same filtered listing.
 - `GET /v1/resources` describes configured worker pools and limits. `GET /v1/jobs/{job_id}/resources` returns the attempt and any measured usage for the caller's job.
-- `DELETE /v1/jobs/{job_id}` removes failed and cancelled jobs and completed evaluation or validation jobs. It responds with 204. Active jobs, models and successful inference artifacts are eligible for the separately documented cancellation or offline retention policies as applicable.
+- `DELETE /v1/jobs/{job_id}` removes failed and cancelled jobs and successful inference, evaluation and validation jobs. It returns 204. Once deletion completes, the submission key may be reused. Deliberate resubmission while retaining the old job uses a new key. Check the original job or key before retrying an ambiguous submission.
+- `DELETE /v1/models/{model_id}` returns 409 while inference or evaluation is active. After retirement the model is unavailable for new jobs. Training metadata and its private dataset provenance follow the training job retention policy.
 - The progress response includes `stage` and `stale`. Training snapshots contain a timestamp, elapsed time, the latest sampled batch and learning rate, and separate completed-epoch and final metrics when available.
 - Job failure `error` is a stable code such as `invalid_dataset`, `invalid_annotations`, `dataset_limit_exceeded`, `missing_class_coverage`, `duplicate_dataset_split_content`, `runtime_unavailable`, `cuda_unavailable`, `cuda_out_of_memory`, `cpu_memory_exhausted`, `storage_quota_exceeded`, `checkpoint_missing`, `checkpoint_integrity_failure`, `training_failed`, `evaluation_failed`, `inference_failed`, `media_decoding_failed`, `job_timeout`, `interrupted_execution` or `execution_failed`. Configuration errors carry a code in the 422 response detail. Operator diagnostics stay in the protected job log.
 
@@ -114,6 +116,6 @@ On restart, interrupted running jobs become failed, interrupted cancellations co
 
 Create a staging record with `POST /v1/uploads` and JSON `size` in bytes and the complete `sha256`. Send raw chunks of up to 8 MiB to `PATCH /v1/uploads/{id}`, setting `Upload-Offset` to the committed byte offset and `Upload-Sha256` to the chunk's hexadecimal digest. A stale offset or checksum mismatch returns 409. Read the authoritative offset with `GET /v1/uploads/{id}` after a lost response.
 
-Use `POST /v1/uploads/{id}/complete` to verify the complete file and mark it ready. Submit it with `POST /v1/uploads/{id}/jobs/{kind}` and the corresponding JSON job configuration. Use an `Idempotency-Key` to recover an ambiguous submission. Delete the staging record with `DELETE /v1/uploads/{id}` after admission, or to abandon it. The engine expires staged uploads older than one day at service startup. This API transfers bytes from the caller and exposes no remote fetch operation.
+Use `POST /v1/uploads/{id}/complete` to verify the complete file and mark it ready. Submit it with `POST /v1/uploads/{id}/jobs/{kind}` and the corresponding JSON job configuration. The engine verifies the staged archive again before admission. Use an `Idempotency-Key` to recover an ambiguous submission. Delete the staging record with `DELETE /v1/uploads/{id}` after admission, or to abandon it. The engine cleans up uploads inactive for a day at startup and periodically while running. This API transfers bytes from the caller.
 
 Video jobs support `tile_size`, `tile_overlap`, `tile_limit`, `tile_candidate_limit` and `max_video_seconds`. Frame results distinguish `container_pts` and `nominal_frame_rate` in milliseconds.

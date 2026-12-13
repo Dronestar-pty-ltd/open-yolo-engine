@@ -11,11 +11,14 @@ from pydantic import ValidationError
 from engine.app import Config,create_app
 from engine.contracts import Train,Predict
 from engine.dataset import materialize
+from engine.provenance import write_membership
+from engine.runtime import canonical, policy_metadata
 from engine.store import Store
 from examples.make_demo import make_demo
 
 A="a"*40; B="b"*40
 HEAD={"Authorization":"Bearer "+A}; OTHER={"Authorization":"Bearer "+B}
+FIXTURE_FRAME = {"frame_index": 0, "image_width": 64, "image_height": 64, "timestamp_ms": 0, "detections": []}
 
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -23,13 +26,30 @@ def synthetic_runner(job,cfg,stop):
     """Test double ONLY: verifies orchestration, not ML correctness."""
     req=json.loads((job/"request.json").read_text())
     if req["kind"]=="training":
-        _,summary=materialize(job/"input.zip",job/"dataset",req["config"]["classes"])
+        cfg = Train.model_validate(req["config"])
+        members = []
+        _,summary=materialize(job/"input.zip",job/"dataset",cfg.classes,membership=members)
         (job/"model.pt").write_bytes(b"test fixture not a real model")
-        result={"schema_version":"1","model_id":req["job_id"],"model_sha256":digest(job/"model.pt"),"dataset_summary":summary}
+        (job/"last.pt").write_bytes(b"final test fixture")
+        model_sha, data_sha = digest(job/"model.pt"), digest(job/"input.zip")
+        membership_sha = write_membership(job, {"model_sha256": model_sha, "dataset_sha256": data_sha,
+                                                 "classes": cfg.classes}, members, None)
+        result = {"schema_version": "1", "model_id": req["job_id"], "model_sha256": model_sha,
+                  "last_sha256": digest(job/"last.pt"), "membership_sha256": membership_sha,
+                  "dataset_sha256": data_sha, "dataset_summary": summary, "classes": cfg.classes,
+                  "architecture": cfg.architecture, "initialization": "scratch", "task": "object_detection",
+                  "training_config": cfg.model_dump(), "device": "cpu", "weights_export_enabled": False,
+                  "metrics": {"fixture": .5}, "epochs_completed": 1}
     else:
         assert digest(Path(req["checkpoint"]))==req["checkpoint_sha256"]
-        (job/"predictions.jsonl").write_text('{"frame_index":0,"detections":[]}\n')
-        result={"schema_version":"1","model_id":req["config"]["model_id"],"predictions_sha256":digest(job/"predictions.jsonl")}
+        cfg = Predict.model_validate(req["config"])
+        (job/"predictions.jsonl").write_text(json.dumps(FIXTURE_FRAME) + "\n")
+        result = {"schema_version": "1", "model_id": cfg.model_id, "model_sha256": req["checkpoint_sha256"],
+                  "media_type": cfg.media_type, "frames_processed": 1, "truncated": False, "device": "cpu",
+                  "predictions_format": "jsonl", "timestamp_basis": "nominal_frame_rate",
+                  "predictions_sha256": digest(job/"predictions.jsonl"),
+                  "detection_sequence_sha256": hashlib.sha256(canonical([64, 64, []]) + b"\n").hexdigest(),
+                  **policy_metadata(cfg, cfg.confidence)}
     (job/"result.json").write_text(json.dumps(result))
 
 @pytest.fixture
@@ -49,6 +69,17 @@ def wait(c,j,headers=HEAD):
         if row["status"] in ("failed","succeeded","cancelled"): return row
         time.sleep(.05)
     pytest.fail("job did not finish")
+
+
+def test_result_version_marker_alone_cannot_publish(cfg, data):
+    def malformed(job, *_):
+        (job / "result.json").write_text('{"schema_version":"1"}')
+
+    with TestClient(create_app(cfg, malformed)) as client:
+        job = send_train(client, data).json()["id"]
+        assert wait(client, job)["status"] == "failed"
+        assert client.get(f"/v1/jobs/{job}/result", headers=HEAD).status_code == 409
+        assert client.get("/v1/models", headers=HEAD).json() == []
 
 def test_full_api_path(cfg,data):
     with TestClient(create_app(cfg,synthetic_runner)) as c:
@@ -70,7 +101,7 @@ def test_full_api_path(cfg,data):
         r=c.post("/v1/inference/jobs",headers=HEAD,**args); assert r.status_code==202,r.text
         inf=r.json()["id"]; assert wait(c,inf)["status"]=="succeeded"
         assert json.loads(c.get(f"/v1/jobs/{inf}/predictions",headers=HEAD).text)["frame_index"]==0
-        assert c.get(f"/v1/jobs/{inf}/predictions?format=json",headers=HEAD).json() == [{"frame_index":0,"detections":[]}]
+        assert c.get(f"/v1/jobs/{inf}/predictions?format=json",headers=HEAD).json() == [FIXTURE_FRAME]
         assert c.get(f"/v1/jobs/{inf}/predictions",headers=OTHER).status_code==404
         assert c.get(f"/v1/jobs/{j}/predictions",headers=HEAD).status_code==404
         assert c.get(f"/v1/models/{j}/weights",headers=HEAD).status_code==404
@@ -251,7 +282,7 @@ def test_client_over_real_loopback(cfg,data):
             assert c.model(model['model_id'])==model
             j=c.infer(data[1],model_id=model['model_id'])
             c.wait(j['id'],timeout=5,poll=.05)
-            assert list(c.predictions(j['id']))==[{'frame_index':0,'detections':[]}]
+            assert list(c.predictions(j['id']))==[FIXTURE_FRAME]
         with Client(url,B,allow_local_http=True) as c: assert c.models()==[]
     finally:
         server.should_exit=True; thread.join(10); sock.close()

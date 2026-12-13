@@ -14,22 +14,27 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from uuid import uuid4
 from typing import Literal
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
+from starlette.background import BackgroundTask
 from . import __version__
 from .contracts import (APIError, DatasetSpec, DatasetValidationResult, Evaluate, EvaluationResult,
                         InferenceResult, JobProgress, JobState, JobView, Predict, PredictionFrame,
                         Train, TrainingResult, UploadCreate, UploadView)
 from .failures import Failure, JobError
-from .ingest import UploadConflict, UploadStore
+from .ingest import UploadConflict, UploadStore, materialize_staged
+from .provenance import MANIFEST
+from .results import validate_result
 from .store import Store
 
 ID = re.compile(r"^[0-9a-f]{32}$")
@@ -69,6 +74,7 @@ class Config:
     source_revision: str | None = None
     staged_bytes_per_client: int = 8 * 1024**3
     worker_sandbox: str = "dedicated"
+    active_input_bytes_per_client: int = 16 * 1024**3
 
     @classmethod
     def from_env(cls):
@@ -83,7 +89,8 @@ class Config:
                    float(os.getenv("ENGINE_TELEMETRY_INTERVAL_SECONDS", "2")),
                    int(os.getenv("ENGINE_NATIVE_MEMORY_BYTES", "0")), os.getenv("ENGINE_SOURCE_REVISION"),
                    int(os.getenv("ENGINE_STAGED_BYTES_PER_CLIENT", str(8 * 1024**3))),
-                   os.getenv("ENGINE_WORKER_SANDBOX", "dedicated"))
+                   os.getenv("ENGINE_WORKER_SANDBOX", "dedicated"),
+                   int(os.getenv("ENGINE_ACTIVE_INPUT_BYTES_PER_CLIENT", str(16 * 1024**3))))
 
 def digest(path):
     with path.open("rb") as f:
@@ -92,7 +99,7 @@ def digest(path):
 def clean_job(job, *, discard_result=False):
     files = ["input.zip", "input.media", "result.tmp", "progress.tmp", "failure.tmp", "failure.json"]
     if discard_result:
-        files.extend(["model.pt", "last.pt", "result.json", "predictions.jsonl", "tile-manifest.jsonl"])
+        files.extend(["model.pt", "last.pt", "result.json", "predictions.jsonl", "tile-manifest.jsonl", MANIFEST])
     for name in files:
         (job / name).unlink(missing_ok=True)
     for name in ("dataset", "derived", "runs", "ultralytics-config", ".cache", ".config", "tmp"):
@@ -151,13 +158,28 @@ def run_native(job, cfg, stop):
                 raise JobError(code, "native execution failed")
         finally:
             if p.poll() is None:
-                os.killpg(p.pid, signal.SIGTERM)
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
                 try:
                     p.wait(10)
                 except subprocess.TimeoutExpired:
-                    os.killpg(p.pid, signal.SIGKILL); p.wait()
+                    pass
+            # The group can still contain subprocesses after its leader exits.
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            p.wait()
 
 def create_app(cfg: Config, runner=run_native):
+    metadata_path = Path(__file__).resolve().parents[1] / "build-provenance.json"
+    build = json.loads(metadata_path.read_text()) if metadata_path.is_file() else {}
+    embedded_revision = build.get("source_revision")
+    if embedded_revision and (embedded_revision not in cfg.source_url
+                              or cfg.source_revision not in {None, embedded_revision}):
+        raise ValueError("configured source does not match the embedded build revision")
     if not cfg.keys or any(not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", k) or not isinstance(v,str) or not v.isascii() or len(v)<32 for k,v in cfg.keys.items()) or len(set(cfg.keys.values())) != len(cfg.keys):
         raise ValueError("configure unique client API tokens of at least 32 ASCII characters")
     if not cfg.source_url.startswith("https://") or any(c in cfg.source_url for c in "<>\r\n ") or cfg.max_upload < 1 or cfg.max_active < 1 or cfg.timeout < 1 or not (cfg.device == "cpu" or cfg.device.isdigit()):
@@ -168,6 +190,7 @@ def create_app(cfg: Config, runner=run_native):
             or not 0 <= cfg.cpu_evaluation_workers <= 8 or not 1 <= cfg.max_uploads <= 32
             or not 0.25 <= cfg.telemetry_interval <= 60 or cfg.native_memory_bytes < 0
             or not 1 <= cfg.staged_bytes_per_client <= 64 * 1024**3
+            or not 1 <= cfg.active_input_bytes_per_client <= 128 * 1024**3
             or cfg.worker_sandbox not in {"dedicated", "landlock"}
             or (cfg.worker_sandbox == "landlock" and cfg.device != "cpu")
             or (cfg.source_revision is not None and
@@ -179,6 +202,7 @@ def create_app(cfg: Config, runner=run_native):
     store = Store(root)
     uploads = UploadStore(store, root / "uploads", cfg.staged_bytes_per_client)
     worker_threads = []
+    runtime_readiness = {"dependency_compatible": False, "device_available": False}
     active_uploads = 0
     pools = []
     default_kinds = ["training", "validation"]
@@ -198,18 +222,9 @@ def create_app(cfg: Config, runner=run_native):
             job = jobs / row["id"]
             status, error = "succeeded", None
             try:
+                request = json.loads((job / "request.json").read_text())
                 runner(job, worker_cfg, JobStop(stop, store, row))
-                result = json.loads((job / "result.json").read_text())
-                if result.get("schema_version") != "1":
-                    raise ValueError("invalid result schema")
-                if row["kind"] == "training":
-                    if result.get("model_id") != row["id"] or not (job/"model.pt").stat().st_size or result.get("model_sha256") != digest(job/"model.pt"):
-                        raise JobError(Failure.CHECKPOINT_INTEGRITY, "invalid best checkpoint")
-                    if "last_sha256" in result and result["last_sha256"] != digest(job / "last.pt"):
-                        raise JobError(Failure.CHECKPOINT_INTEGRITY, "invalid final checkpoint")
-                elif row["kind"] == "inference" and (not (job/"predictions.jsonl").stat().st_size
-                        or result.get("predictions_sha256") != digest(job/"predictions.jsonl")):
-                    raise ValueError("invalid prediction artifact")
+                validate_result(job, request)
             except JobError as exc:
                 status, error = "failed", exc.code
             except OSError as exc:
@@ -221,6 +236,63 @@ def create_app(cfg: Config, runner=run_native):
                 clean_job(job, discard_result=True)
                 store.finish_cancellation(row["id"])
 
+    def start_worker(index):
+        thread = threading.Thread(target=worker, args=(index, *pools[index]), daemon=True)
+        thread.start()
+        return thread
+
+    def supervise():
+        next_expiry = time.monotonic()
+        while not stop.wait(0.5):
+            for index, thread in enumerate(worker_threads):
+                if thread.is_alive():
+                    continue
+                try:
+                    for row in store.dead_worker_jobs(f"worker-{index}"):
+                        clean_job(jobs / row["id"], discard_result=True)
+                        if not store.finish(row["id"], "failed", Failure.INTERRUPTED):
+                            store.finish_cancellation(row["id"])
+                    worker_threads[index] = start_worker(index)
+                except (OSError, sqlite3.Error):
+                    # Keep the lane unavailable until persistent reconciliation succeeds.
+                    continue
+            if time.monotonic() >= next_expiry:
+                try:
+                    uploads.expire()
+                    store.clean_retired(jobs)
+                except (OSError, sqlite3.Error):
+                    pass
+                next_expiry = time.monotonic() + 60
+
+    def probe_runtime():
+        if importlib.util.find_spec("ultralytics") is None:
+            return
+        with tempfile.TemporaryDirectory() as scratch:
+            env = {name: os.environ[name] for name in ("PATH", "LD_LIBRARY_PATH", "CUDA_VISIBLE_DEVICES",
+                                                       "NVIDIA_VISIBLE_DEVICES") if name in os.environ}
+            env.update(HOME=scratch, TMPDIR=scratch, YOLO_CONFIG_DIR=scratch, YOLO_AUTOINSTALL="false",
+                       YOLO_OFFLINE="true", PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+            try:
+                probe = subprocess.run([sys.executable, "-c", """
+import sys
+import torch
+import torchvision
+import ultralytics
+if ultralytics.__version__ != "8.3.235":
+    sys.exit(4)
+device = sys.argv[1]
+try:
+    placement = "cpu" if device == "cpu" else "cuda:" + device
+    tensor = torch.ones(1, device=placement)
+    assert tensor.device.type == placement.split(":")[0] and tensor.item() == 1
+except Exception:
+    sys.exit(5)
+""", cfg.device], env=env, cwd=scratch, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+            except (OSError, subprocess.TimeoutExpired):
+                return
+            runtime_readiness.update(dependency_compatible=probe.returncode in {0, 5},
+                                     device_available=probe.returncode == 0)
+
     @asynccontextmanager
     async def lifespan(app):
         with (root/"worker.lock").open("a") as lock:
@@ -229,24 +301,27 @@ def create_app(cfg: Config, runner=run_native):
             uploads.recover()
             for row in store.recover():
                 clean_job(jobs / row["id"], discard_result=True)
+                store.release_input(row["id"])
                 if row["status"] == "cancelling":
                     store.finish_cancellation(row["id"])
             for path in jobs.iterdir():
                 if ID.fullmatch(path.name) and path.is_dir() and not store.exists(path.name):
                     shutil.rmtree(path)
             stop.clear()
-            worker_threads[:] = [threading.Thread(target=worker, args=(i, *pool), daemon=True)
-                                 for i, pool in enumerate(pools)]
-            for thread in worker_threads:
-                thread.start()
+            runtime_readiness.update(dependency_compatible=False, device_available=False)
+            worker_threads[:] = [start_worker(index) for index in range(len(pools))]
+            supervisor = threading.Thread(target=supervise, daemon=True)
+            supervisor.start()
+            threading.Thread(target=probe_runtime, daemon=True).start()
             try:
                 yield
             finally:
                 stop.set()
                 deadline = time.monotonic() + 20
+                supervisor.join(timeout=max(0, deadline-time.monotonic()))
                 for thread in worker_threads:
                     thread.join(timeout=max(0, deadline-time.monotonic()))
-                if any(thread.is_alive() for thread in worker_threads):
+                if supervisor.is_alive() or any(thread.is_alive() for thread in worker_threads):
                     raise RuntimeError("worker did not stop cleanly")
 
     app = FastAPI(title="Open YOLO Engine", version=__version__, lifespan=lifespan)
@@ -302,7 +377,7 @@ def create_app(cfg: Config, runner=run_native):
     def view(row):
         return {k:row[k] for k in ("id","kind","status","created","updated","error")}
 
-    async def submit(request, kind, config, file, *, limit=None):
+    async def submit(request, kind, config, file=None, *, staged=None):
         key = request.headers.get("idempotency-key")
         if key is not None and (len(request.headers.getlist("idempotency-key")) != 1 or not IDEMPOTENCY_KEY.fullmatch(key)):
             raise HTTPException(422, "invalid idempotency key")
@@ -318,11 +393,14 @@ def create_app(cfg: Config, runner=run_native):
             if source["kind"] != "training":
                 raise HTTPException(404, "model not found")
             result = result_for(source)
-            if kind == "inference" and model.classes and any(i >= len(result["classes"]) for i in model.classes):
+            if model.classes and any(i >= len(result["classes"]) for i in model.classes):
                 raise HTTPException(422, "class filter exceeds model class count")
             payload.update(checkpoint=str(jobs/model.model_id/"model.pt"), checkpoint_sha256=result["model_sha256"])
+            payload["model_classes"] = result["classes"]
             if kind == "evaluation":
-                payload["model_classes"] = result["classes"]
+                if result.get("membership_sha256") is not None:
+                    payload.update(membership=str(jobs/model.model_id/MANIFEST),
+                                   membership_sha256=result["membership_sha256"])
         job.mkdir(mode=0o700)
         admitted = False
         try:
@@ -332,24 +410,54 @@ def create_app(cfg: Config, runner=run_native):
             # New default-valued fields preserve the identity of pre-upgrade requests.
             defaults = ({"tiles": None, "mixed_precision": False} if kind == "training" else
                         {"tile_limit": 64, "tile_candidate_limit": 8192, "tile_merge": "iou", "max_video_seconds": 3600}
-                        if kind == "inference" else {})
+                        if kind == "inference" else
+                        {"iou": 0.7, "max_detections": 300, "classes": None, "tile_limit": 64,
+                         "tile_candidate_limit": 8192, "tile_merge": "iou", "confidence_floor": 0.001,
+                         "confidence_thresholds": []} if kind == "evaluation" else {})
             for field, default in defaults.items():
                 if fingerprint_config.get(field) == default:
                     fingerprint_config.pop(field, None)
             fingerprint.update(json.dumps(fingerprint_config, sort_keys=True).encode() + b"\0")
-            with (job/("input.media" if kind=="inference" else "input.zip")).open("xb") as out:
-                while chunk := await file.read(1024*1024):
-                    size += len(chunk)
-                    if size > (cfg.max_upload if limit is None else limit):
-                        raise HTTPException(413, "upload too large")
-                    out.write(chunk)
-                    fingerprint.update(chunk)
+            destination = job / ("input.media" if kind == "inference" else "input.zip")
+            if staged is None:
+                with destination.open("xb") as out:
+                    while chunk := await file.read(1024*1024):
+                        size += len(chunk)
+                        if size > cfg.max_upload:
+                            raise HTTPException(413, "upload too large")
+                        out.write(chunk)
+                        fingerprint.update(chunk)
+            else:
+                def stage_input():
+                    with uploads.open_upload(owner, staged) as (stream, upload):
+                        if os.fstat(stream.fileno()).st_size != upload["size"]:
+                            raise UploadConflict("staged data size changed")
+                        materialize_staged(stream, destination)
+                        actual = hashlib.sha256()
+                        with destination.open("rb") as copy:
+                            while chunk := copy.read(1024**2):
+                                actual.update(chunk)
+                                fingerprint.update(chunk)
+                        if destination.stat().st_size != upload["size"] or actual.hexdigest() != upload["sha256"]:
+                            raise UploadConflict("staged data checksum changed")
+                        return upload["size"]
+                try:
+                    size = await run_in_threadpool(stage_input)
+                except LookupError:
+                    raise HTTPException(404, "upload not found") from None
+                except UploadConflict as exc:
+                    raise HTTPException(409, str(exc)) from None
             if not size:
                 raise HTTPException(422, "empty upload")
             (job/"request.json").write_text(json.dumps(payload),encoding="utf-8")
             try:
                 entry = store.create(job_id, owner, kind, cfg.max_active, max_owner_active=cfg.max_owner_active,
-                                     key=key, fingerprint=fingerprint.hexdigest())
+                                     key=key, fingerprint=fingerprint.hexdigest(), model_id=payload["config"].get("model_id"),
+                                     input_size=size, input_quota=cfg.active_input_bytes_per_client)
+            except LookupError as exc:
+                raise HTTPException(404, str(exc)) from None
+            except OverflowError as exc:
+                raise HTTPException(429, {"code": "storage_quota_exceeded"}) from exc
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
             if entry is False:
@@ -361,7 +469,8 @@ def create_app(cfg: Config, runner=run_native):
                 raise HTTPException(507, {"code": "storage_quota_exceeded"}) from None
             raise
         finally:
-            await file.close()
+            if file is not None:
+                await file.close()
             if not admitted:
                 shutil.rmtree(job,ignore_errors=True)
 
@@ -372,22 +481,26 @@ def create_app(cfg: Config, runner=run_native):
     @app.get("/ready")
     def ready():
         present = importlib.util.find_spec("ultralytics") is not None
-        writable = os.access(jobs, os.W_OK)
+        writable = os.access(jobs, os.W_OK) and shutil.disk_usage(jobs).free > 0
         worker_ready = bool(worker_threads) and all(thread.is_alive() for thread in worker_threads)
         return JSONResponse({"runtime_package_present": present, "native_execution_verified": False,
+                             "api_available": True, "configured_device": cfg.device, **runtime_readiness,
                              "storage_writable": writable, "workers_ready": worker_ready},
-                            status_code=200 if present and writable and worker_ready else 503)
+                            status_code=200 if writable and worker_ready and runtime_readiness["device_available"] else 503)
 
     @app.get("/source")
     def source():
         return {"license":"AGPL-3.0-only","version":__version__,"corresponding_source":cfg.source_url,
-                "revision": cfg.source_revision}
+                "revision": embedded_revision or cfg.source_revision,
+                "build_provenance": build or None}
 
     @app.get("/v1/capabilities", responses=UNAUTHORISED)
     def capabilities():
         return {"architectures":["yolov8n","yolov8s","yolov8m","yolov8l","yolov8x"],"tasks":["object_detection"],"initialization":["scratch"],"media":["image","video","images"],"dataset_formats":["yolo","coco"],"device":cfg.device,"max_upload_bytes":cfg.max_upload,"weights_export_enabled":False,"runtime_status":"not_verified_by_this_endpoint",
+                **runtime_readiness,
                 "api_version": "v1", "features": ["evaluation", "dataset_validation", "training_tiles",
-                "video_tiles", "job_listing", "terminal_job_deletion", "resumable_upload"], "worker_slots": len(pools)}
+                "video_tiles", "job_listing", "terminal_job_deletion", "resumable_upload",
+                "dataset_membership", "shared_detection_policy", "model_retirement"], "worker_slots": len(pools)}
 
     @app.get("/v1/resources", responses=UNAUTHORISED)
     def resources():
@@ -396,6 +509,7 @@ def create_app(cfg: Config, runner=run_native):
                 "queue_limit": cfg.max_active, "client_queue_limit": cfg.max_owner_active,
                 "upload_limit": cfg.max_upload, "concurrent_upload_limit": cfg.max_uploads,
                 "staged_bytes_per_client": cfg.staged_bytes_per_client, "chunk_limit": CHUNK_LIMIT,
+                "active_input_bytes_per_client": cfg.active_input_bytes_per_client,
                 "worker_sandbox": cfg.worker_sandbox}
 
     @app.post("/v1/training/jobs",status_code=202,responses=UPLOAD_RESPONSES)
@@ -469,16 +583,9 @@ def create_app(cfg: Config, runner=run_native):
                               kind: Literal["training", "evaluation", "validation"],
                               config: DatasetSpec | Train | Evaluate,
                               idempotency_key: str | None = Header(default=None)):
-        row = await run_in_threadpool(upload_operation, request, uploads.get, upload_id)
-        if row["state"] != "ready":
-            raise HTTPException(409, "upload must be completed")
-        try:
-            stream = (uploads.directory / upload_id).open("rb")
-        except FileNotFoundError:
-            raise HTTPException(404, "upload not found") from None
-        with stream:
-            return await submit(request, kind, config.model_dump_json(exclude_unset=True),
-                                UploadFile(stream), limit=cfg.staged_bytes_per_client)
+        if not ID.fullmatch(upload_id):
+            raise HTTPException(404, "upload not found")
+        return await submit(request, kind, config.model_dump_json(exclude_unset=True), staged=upload_id)
 
     @app.get("/v1/jobs", responses=UNAUTHORISED)
     def list_jobs(request: Request, kind: JobKind | None = None, status: JobState | None = None,
@@ -568,17 +675,22 @@ def create_app(cfg: Config, runner=run_native):
             raise HTTPException(404,"predictions not found")
         result_for(row)
         path = jobs / job_id / "predictions.jsonl"
+        try:
+            source = path.open("rb")
+        except FileNotFoundError:
+            raise HTTPException(404, "predictions not found") from None
         if format == "json":
             def records():
                 yield b"["
                 delimiter = b""
-                with path.open("rb") as source:
-                    for line in source:
-                        yield delimiter + line.rstrip(b"\n")
-                        delimiter = b","
+                for line in source:
+                    yield delimiter + line.rstrip(b"\n")
+                    delimiter = b","
                 yield b"]"
-            return StreamingResponse(records(), media_type="application/json")
-        return FileResponse(path,media_type="application/x-ndjson",filename="predictions.jsonl")
+            return StreamingResponse(records(), media_type="application/json", background=BackgroundTask(source.close))
+        return StreamingResponse(source, media_type="application/x-ndjson",
+                                 headers={"Content-Disposition": 'attachment; filename="predictions.jsonl"'},
+                                 background=BackgroundTask(source.close))
 
     @app.get("/v1/models", responses={**UNAUTHORISED, 200: {"model": list[TrainingResult]}})
     def models(request:Request):
@@ -588,9 +700,21 @@ def create_app(cfg: Config, runner=run_native):
              responses={**UNAUTHORISED, **NOT_FOUND, **CONFLICT, 200: {"model": TrainingResult}})
     def model_info(request:Request,model_id:str):
         row = row_for(model_id,request.state.owner)
-        if row["kind"] != "training":
+        if row["kind"] != "training" or store.retired(model_id):
             raise HTTPException(404,"model not found")
         return result_for(row)
+
+    @app.delete("/v1/models/{model_id}", status_code=204, responses={**UNAUTHORISED, **NOT_FOUND, **CONFLICT})
+    def delete_model(request: Request, model_id: str):
+        if not ID.fullmatch(model_id):
+            raise HTTPException(404, "model not found")
+        try:
+            retired = store.retire_model(model_id, request.state.owner)
+        except LookupError:
+            raise HTTPException(404, "model not found") from None
+        if not retired:
+            raise HTTPException(409, "model has active jobs")
+        store.clean_retired(jobs, model_id)
     # Document bearer authentication for generated OpenAPI consumers. The middleware
     # authenticates before request-body processing, including multipart uploads.
     original_openapi = app.openapi

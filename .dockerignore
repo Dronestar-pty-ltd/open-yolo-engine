@@ -21,3 +21,11 @@
 **/__pycache__/
 **/*.pyc
 !CHANGELOG.md
+!.dockerignore
+!.gitignore
+!CONTRIBUTING.md
+!SECURITY.md
+!SHA256SUMS
+!requirements-dev.txt
+!clients/
+!clients/**

@@ -8,7 +8,7 @@ import random
 from PIL import Image
 import yaml
 
-from .dataset import file_digest, read_boxes
+from .dataset import file_digest, pixel_digest, read_boxes
 from .failures import Failure, JobError
 
 
@@ -78,7 +78,8 @@ def derive(data, destination, manifest, classes, settings, seed):
                                 continue
                             name = f'{stats["images"]:08d}'
                             buffer = io.BytesIO()
-                            image.crop(region).convert("RGB").save(buffer, format="PNG")
+                            tile = image.crop(region).convert("RGB")
+                            tile.save(buffer, format="PNG")
                             png = buffer.getvalue()
                             label = "".join(f"{cls} {cx:.12g} {cy:.12g} {w:.12g} {h:.12g}\n"
                                             for _, cls, cx, cy, w, h in transformed).encode()
@@ -87,6 +88,7 @@ def derive(data, destination, manifest, classes, settings, seed):
                                 "source_labels_sha256": label_sha, "tile": name, "bounds": region,
                                 "source_box_indices": [b[0] for b in transformed],
                                 "tile_sha256": hashlib.sha256(png).hexdigest(),
+                                "tile_pixels_sha256": pixel_digest(tile),
                                 "tile_labels_sha256": hashlib.sha256(label).hexdigest(),
                             }, sort_keys=True, separators=(",", ":")) + "\n").encode()
                             size += len(png) + len(label) + len(record)

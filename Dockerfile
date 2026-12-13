@@ -28,6 +28,36 @@ RUN --mount=type=bind,source=locks,target=/locks,readonly \
 ENV ENGINE_DEVICE=0
 
 FROM ${RUNTIME}-dependencies AS runtime
+ARG SOURCE_REVISION
+ARG SOURCE_ARCHIVE_SHA256
+ARG SOURCE_MANIFEST_SHA256
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
+RUN --mount=type=bind,source=.,target=/source,readonly python - <<'PY'
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+values = {key.lower(): os.getenv(key, "") for key in (
+    "SOURCE_REVISION", "SOURCE_ARCHIVE_SHA256", "SOURCE_MANIFEST_SHA256",
+)}
+if any(values.values()):
+    for key, value in values.items():
+        if not re.fullmatch(r"[0-9a-f]{40}" if key == "source_revision" else r"[0-9a-f]{64}", value):
+            raise SystemExit("incomplete or invalid pinned source inputs")
+    source = Path("/source")
+    manifest = source / "SHA256SUMS"
+    if hashlib.sha256(manifest.read_bytes()).hexdigest() != values["source_manifest_sha256"]:
+        raise SystemExit("unexpected source manifest digest")
+    subprocess.run(["sha256sum", "--strict", "--quiet", "-c", "SHA256SUMS"], cwd=source, check=True)
+    expected = {line.split("  ", 1)[1] for line in manifest.read_text().splitlines()}
+    actual = {entry.relative_to(source).as_posix() for entry in source.rglob("*") if entry.is_file()}
+    if {name for name in actual if not name.startswith("locks/wheels/")} != expected | {"SHA256SUMS"}:
+        raise SystemExit("unexpected files in pinned source context")
+    Path("/app/build-provenance.json").write_text(json.dumps(values, sort_keys=True) + "\n")
+PY
 COPY engine ./engine
 COPY client ./client
 COPY examples ./examples

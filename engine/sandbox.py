@@ -22,7 +22,7 @@ class PathRule(ct.Structure):
     _fields_ = [("access", ct.c_uint64), ("fd", ct.c_int32)]
 
 
-def confine(job, checkpoint=None):
+def confine(job, checkpoint=None, membership=None):
     if sys.platform != "linux" or os.uname().machine not in {"aarch64", "x86_64"}:
         raise JobError(Failure.RUNTIME_UNAVAILABLE, "worker confinement requires supported Linux")
     libc = ct.CDLL(None, use_errno=True)
@@ -60,6 +60,8 @@ def confine(job, checkpoint=None):
         allow(job, HANDLED_FS)
         if checkpoint:
             allow(checkpoint, READ_FILE)
+        if membership:
+            allow(membership, READ_FILE)
         if libc.prctl(38, 1, 0, 0, 0) or libc.syscall(RESTRICT_SELF, fd, 0):
             raise OSError(ct.get_errno(), "could not activate worker confinement")
     except OSError as exc:

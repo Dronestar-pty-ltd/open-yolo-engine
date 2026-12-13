@@ -62,6 +62,7 @@ class Client:
     def resources(self): return self._json("GET", "/v1/resources")
     def job_resources(self, job_id): return self._json("GET", f"/v1/jobs/{job_id}/resources")
     def delete_job(self, job_id): return self._json("DELETE", f"/v1/jobs/{job_id}")
+    def delete_model(self, model_id): return self._json("DELETE", f"/v1/models/{model_id}")
     def start_upload(self, size, sha256):
         return self._json("POST", "/v1/uploads", json={"size": size, "sha256": sha256})
     def upload_status(self, upload_id): return self._json("GET", f"/v1/uploads/{upload_id}")

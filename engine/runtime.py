@@ -15,10 +15,11 @@ import time
 import zipfile
 import signal
 import sys
-from .contracts import DatasetSpec, Evaluate, Train, Predict
+from .contracts import DatasetSpec, DetectionPolicy, EffectiveDetectionPolicy, Evaluate, Train, Predict
 from .dataset import IMAGE_EXTS, NAME, materialize, read_boxes
 from .evaluation import box_iou as overlap, calculate
 from .failures import Failure, JobError
+from .provenance import classify_evaluation, write_membership
 from .tiling import derive, tile_origins
 
 def sha256(path):
@@ -53,10 +54,10 @@ def init_backend():
         raise JobError(Failure.CUDA_UNAVAILABLE, "configured CUDA device unavailable")
     return YOLO, device
 
-def prepare_dataset(job, classes, dataset_format, evaluation_split=None):
+def prepare_dataset(job, classes, dataset_format, evaluation_split=None, membership=None):
     try:
         return materialize(job / "input.zip", job / "dataset", classes,
-                           dataset_format=dataset_format, evaluation_split=evaluation_split)
+                           dataset_format=dataset_format, evaluation_split=evaluation_split, membership=membership)
     except JobError:
         raise
     except (ValueError, TypeError, KeyError, zipfile.BadZipFile, OSError) as exc:
@@ -66,8 +67,13 @@ def prepare_dataset(job, classes, dataset_format, evaluation_split=None):
 
 
 def device_evidence(device):
+    import resource
+
+    usage = {}
+    if sys.platform == "linux":
+        usage["peak_resident_bytes"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
     if device == "cpu":
-        return {"device_type": "cpu"}
+        return {"device_type": "cpu", **usage}
     import torch
     index = torch.cuda.current_device()
     properties = torch.cuda.get_device_properties(index)
@@ -106,14 +112,15 @@ def training(job, req):
     cfg = Train.model_validate(req["config"])
     progress_path = job / "progress.json"
     started = time.monotonic()
-    snapshot = {"epochs_requested": cfg.epochs, "epochs_completed": 0}
+    snapshot = {"epochs_requested": cfg.epochs, "epochs_completed": 0, "estimated_remaining_seconds": None}
     def emit(stage, **values):
         snapshot.update(values)
         write_json(progress_path, {**snapshot, "stage": stage, "timestamp": time.time(),
                                    "elapsed_seconds": time.monotonic() - started})
 
     emit("validating_input")
-    data, summary = prepare_dataset(job, cfg.classes, cfg.dataset_format)
+    membership = []
+    data, summary = prepare_dataset(job, cfg.classes, cfg.dataset_format, membership=membership)
     emit("preparing_dataset")
     derivation = None
     if cfg.tiles:
@@ -130,6 +137,7 @@ def training(job, req):
     model = YOLO(cfg.architecture + ".yaml", task="detect")
     interval = float(os.getenv("ENGINE_TELEMETRY_INTERVAL_SECONDS", "2"))
     completed, epoch_batches, last_sample, images = 0, 0, 0.0, 0
+    epoch_times = []
     epoch_start = time.monotonic()
     def start_epoch(trainer):
         nonlocal epoch_batches, epoch_start
@@ -153,8 +161,12 @@ def training(job, req):
     def on_epoch(trainer):
         nonlocal images
         elapsed = time.monotonic() - epoch_start
+        epoch_times.append(elapsed)
         images += len(trainer.train_loader.dataset)
+        remaining = max(0, cfg.epochs - trainer.epoch - 1)
+        estimate = remaining * sum(epoch_times) / len(epoch_times) if len(epoch_times) >= 2 else None
         emit("saving_checkpoints", epochs_completed=trainer.epoch + 1,
+             estimated_remaining_seconds=estimate,
              images_processed=images, epoch_images_per_second=len(trainer.train_loader.dataset) / max(elapsed, 1e-6),
              metrics=finite_metrics({**trainer.label_loss_items(trainer.tloss), **trainer.metrics}))
 
@@ -175,6 +187,11 @@ def training(job, req):
                          exist_ok=False, **options)
     check_cuda(model.trainer, device)
     resources = device_evidence(device)
+    precision = "float32"
+    if cfg.mixed_precision:
+        if not model.trainer.scaler.is_enabled():
+            raise JobError(Failure.TRAINING, "requested mixed precision was not used by the native trainer")
+        precision = "cuda_amp"
     emit("evaluating_model", resources=resources)
     best = Path(model.trainer.best)
     if not best.is_file() or not best.stat().st_size:
@@ -192,14 +209,23 @@ def training(job, req):
     progress = json.loads((job / "progress.json").read_text())
     if not metrics:
         raise RuntimeError("trainer returned no finite validation metrics")
-    emit("registering_model", final_metrics=metrics)
+    emit("registering_model", final_metrics=metrics, estimated_remaining_seconds=0)
+    model_sha = sha256(checkpoint)
+    dataset_sha = sha256(job / "input.zip")
+    membership_sha = write_membership(job, {
+        "model_sha256": model_sha, "dataset_sha256": dataset_sha, "dataset_format": cfg.dataset_format,
+        "classes": cfg.classes, "preparation": {"seed": cfg.seed, "tiles": cfg.tiles.model_dump() if cfg.tiles else None},
+        "derivation": derivation,
+    }, membership, derivation)
     return {"schema_version": "1", "model_id": req["job_id"], "architecture": cfg.architecture,
             "task": "object_detection", "initialization": "scratch", "classes": cfg.classes,
-            "model_sha256": sha256(checkpoint), "last_sha256": sha256(last),
-            "dataset_sha256": sha256(job / "input.zip"), "epochs_completed": progress["epochs_completed"],
+            "model_sha256": model_sha, "last_sha256": sha256(last),
+            "dataset_sha256": dataset_sha, "membership_sha256": membership_sha,
+            "epochs_completed": progress["epochs_completed"],
             "last_epoch_metrics": progress["metrics"],
             "dataset_summary": summary, "metrics": metrics, "training_config": cfg.model_dump(),
             "device": device, "resource_usage": resources, "derivation": derivation,
+            "precision": precision,
             "weights_export_enabled": False}
 
 def check_cuda(runtime, device):
@@ -215,6 +241,8 @@ def frame_result(model, source, cfg, device, frame_index, timestamp_ms):
     boxes = []
     for row, score, cls in zip(result.boxes.xyxy.cpu().tolist(), result.boxes.conf.cpu().tolist(), result.boxes.cls.cpu().tolist()):
         x1,y1,x2,y2 = map(float,row); index = int(cls)
+        if x2 <= x1 or y2 <= y1:
+            continue  # Clipping a native detection can collapse it at the image border.
         boxes.append({"class_id": index, "label": str(result.names[index]), "confidence": float(score),
                       "bbox": {"x": x1, "y": y1, "width": x2-x1, "height": y2-y1}})
     return {"frame_index": frame_index, "timestamp_ms": timestamp_ms, "image_width": w, "image_height": h, "detections": boxes}
@@ -307,13 +335,34 @@ def load_checkpoint(req):
     return YOLO(str(checkpoint), task="detect"), device
 
 
+def policy_metadata(cfg, confidence_floor):
+    policy = EffectiveDetectionPolicy(
+        **cfg.model_dump(include=set(DetectionPolicy.model_fields)), confidence_floor=confidence_floor,
+    ).model_dump()
+    return {"detection_policy": policy, "detection_policy_sha256": hashlib.sha256(canonical(policy)).hexdigest()}
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def detect_frame(model, frame, cfg, device, index, timestamp, sequence):
+    result = (tiled_frame(model, frame, cfg, device, index, timestamp) if cfg.tile_size
+              else frame_result(model, frame, cfg, device, index, timestamp))
+    sequence.update(canonical([result["image_width"], result["image_height"], result["detections"]]) + b"\n")
+    return result
+
+
 def evaluation(job, req):
     cfg = Evaluate.model_validate(req["config"])
     classes = req["model_classes"]
-    data, summary = prepare_dataset(job, classes, cfg.dataset_format, cfg.split)
+    membership = []
+    data, summary = prepare_dataset(job, classes, cfg.dataset_format, cfg.split, membership)
+    classification = classify_evaluation(req, membership, cfg.split)
     model, device = load_checkpoint(req)
-    prediction = Predict(model_id=cfg.model_id, confidence=0.001, image_size=cfg.image_size,
-                         tile_size=cfg.tile_size, tile_overlap=cfg.tile_overlap)
+    prediction = Predict(model_id=cfg.model_id, confidence=cfg.confidence_floor,
+                         **cfg.model_dump(include=set(DetectionPolicy.model_fields)))
+    sequence = hashlib.sha256()
     targets = defaultdict(lambda: defaultdict(list))
     detections = []
     evaluated = 0
@@ -325,17 +374,20 @@ def evaluation(job, req):
         for cls, x, y, w, h in read_boxes(labels, len(classes)):
             targets[cls][index].append({"x": (x-w/2)*width, "y": (y-h/2)*height,
                                        "width": w*width, "height": h*height})
-        result = (tiled_frame(model, frame, prediction, device, index) if cfg.tile_size
-                  else frame_result(model, frame, prediction, device, index, 0))
+        result = detect_frame(model, frame, prediction, device, index, 0, sequence)
         detections.extend((row["confidence"], index, row["class_id"], row["bbox"]) for row in result["detections"])
         if len(detections) > 250000:
             raise JobError(Failure.DATASET_LIMIT, "evaluation detection limit exceeded")
         evaluated += 1
     return {"schema_version": "1", "model_id": cfg.model_id, "model_sha256": req["checkpoint_sha256"],
             "dataset_sha256": sha256(job / "input.zip"), "evaluation_config": cfg.model_dump(),
+            "classification": classification,
             "confidence_floor": prediction.confidence, "images": evaluated,
-            "annotations": sum(summary[cfg.split]["objects_per_class"]),
-            "metrics": calculate(targets, detections, classes, cfg.confidence, cfg.match_iou),
+            "annotations": sum(count for cls, count in enumerate(summary[cfg.split]["objects_per_class"])
+                               if cfg.classes is None or cls in cfg.classes),
+            "metrics": calculate(targets, detections, classes, cfg.confidence, cfg.match_iou,
+                                 confidence_thresholds=cfg.confidence_thresholds, class_filter=cfg.classes),
+            **policy_metadata(cfg, cfg.confidence_floor), "detection_sequence_sha256": sequence.hexdigest(),
             "device": device, "resource_usage": device_evidence(device), "elapsed_seconds": time.monotonic() - started}
 
 
@@ -345,24 +397,33 @@ def validation(job, req):
     return {"schema_version": "1", "dataset_sha256": sha256(job / "input.zip"), "dataset_summary": summary}
 
 
+def video_timestamp(decoded_ms, fps, index, previous):
+    if math.isfinite(decoded_ms) and decoded_ms >= previous and (index == 0 or decoded_ms > 0):
+        return decoded_ms, "container_pts"
+    if not math.isfinite(fps) or fps <= 0:
+        raise JobError(Failure.MEDIA, "video presentation time and frame rate unavailable")
+    return max(previous, index * 1000 / fps), "nominal_frame_rate"
+
+
 def inference(job, req):
     import cv2
-    import resource
     cfg = Predict.model_validate(req["config"])
     loading = time.monotonic()
     model, device = load_checkpoint(req)
     started = time.monotonic()
     count = 0; truncated = False
     timing = set()
+    sequence = hashlib.sha256()
     with (job / "predictions.jsonl").open("x", encoding="utf-8") as out:
         def emit(frame, index, timestamp, *, name=None, timestamp_source=None):
             nonlocal count
-            result = (tiled_frame(model, frame, cfg, device, index, timestamp) if cfg.tile_size else
-                      frame_result(model, frame, cfg, device, index, timestamp))
+            result = detect_frame(model, frame, cfg, device, index, timestamp, sequence)
             if name is not None:
                 result["image_name"] = name
             if timestamp_source:
                 result["timestamp_source"] = timestamp_source
+                result["timestamp_method"] = ("opencv_ffmpeg_position_ms" if timestamp_source == "container_pts"
+                                              else "nominal_fps")
                 timing.add(timestamp_source)
             out.write(json.dumps(result, allow_nan=False) + "\n")
             count += 1
@@ -396,13 +457,7 @@ def inference(job, req):
                         break
                     if frame.shape[0] * frame.shape[1] > 50_000_000:
                         raise JobError(Failure.MEDIA, "oversized video frame")
-                    pts = cap.get(cv2.CAP_PROP_POS_MSEC)
-                    origin = "container_pts"
-                    if not math.isfinite(pts) or pts < previous or (index > 0 and pts == 0):
-                        if not math.isfinite(fps) or fps <= 0:
-                            raise JobError(Failure.MEDIA, "video presentation time and frame rate unavailable")
-                        pts = max(previous, index * 1000 / fps)
-                        origin = "nominal_frame_rate"
+                    pts, origin = video_timestamp(cap.get(cv2.CAP_PROP_POS_MSEC), fps, index, previous)
                     previous = pts
                     if pts / 1000 > cfg.max_video_seconds:
                         truncated = True
@@ -418,13 +473,13 @@ def inference(job, req):
         raise JobError(Failure.MEDIA, "no decodable frames")
     elapsed = time.monotonic() - started
     usage = device_evidence(device)
-    if sys.platform == "linux":
-        usage["peak_resident_bytes"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
     return {"schema_version": "1", "model_id": cfg.model_id, "media_type": cfg.media_type,
             "frames_processed": count, "truncated": truncated, "predictions_format": "jsonl", "predictions_sha256": sha256(job / "predictions.jsonl"),
             "timestamp_basis": "mixed" if len(timing) > 1 else next(iter(timing), "nominal_frame_rate"),
+            "timestamp_unit": "ms",
             "device": device, "elapsed_seconds": elapsed, "resource_usage": usage,
             "checkpoint_load_seconds": started - loading, "frames_per_second": count / max(elapsed, 1e-6),
+            **policy_metadata(cfg, cfg.confidence), "detection_sequence_sha256": sequence.hexdigest(),
             "model_sha256": req["checkpoint_sha256"]}
 
 def write_json(path, payload):
@@ -450,7 +505,7 @@ def main():
             resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
         if os.getenv("ENGINE_WORKER_SANDBOX") == "landlock":
             from .sandbox import confine
-            confine(job, req.get("checkpoint"))
+            confine(job, req.get("checkpoint"), req.get("membership"))
         result = run(job, req)
         write_json(job / "result.json", result)
     except Exception as exc:

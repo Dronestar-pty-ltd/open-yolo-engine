@@ -12,12 +12,38 @@ build_args=()
 gpu_args=()
 source_url="${SMOKE_SOURCE_URL:-https://example.org/disposable-synthetic-test}"
 source_args=(-e "ENGINE_SOURCE_URL=$source_url")
+provenance_args=()
 if [ -n "${SMOKE_SOURCE_REVISION:-}" ]; then
+  : "${SMOKE_SOURCE_ARCHIVE:?supply the exact source archive for this pinned run}"
   sha256sum -c SHA256SUMS
-  source_args+=(-e "ENGINE_SOURCE_REVISION=$SMOKE_SOURCE_REVISION")
-  provenance_args=(--label "org.opencontainers.image.revision=$SMOKE_SOURCE_REVISION")
-else
-  provenance_args=()
+  python3 - "$SMOKE_SOURCE_ARCHIVE" "$SMOKE_SOURCE_REVISION" <<'PY'
+import hashlib, pathlib, sys, tarfile
+with tarfile.open(sys.argv[1]) as archive:
+    expected = {line.split("  ", 1)[1] for line in pathlib.Path("SHA256SUMS").read_text().splitlines()}
+    actual = set()
+    for member in archive:
+        path = pathlib.PurePosixPath(member.name)
+        if not path.parts or not path.parts[0].endswith("-" + sys.argv[2]) or ".." in path.parts:
+            raise SystemExit("archive root is not pinned to the selected revision")
+        if member.isdir():
+            continue
+        if not member.isfile():
+            raise SystemExit("archive contains a non-file source entry")
+        name = pathlib.PurePosixPath(*path.parts[1:]).as_posix()
+        if name in actual or name not in expected | {"SHA256SUMS"}:
+            raise SystemExit("unexpected or duplicate source archive path")
+        with archive.extractfile(member) as source, pathlib.Path(name).open("rb") as context:
+            if hashlib.file_digest(source, "sha256").digest() != hashlib.file_digest(context, "sha256").digest():
+                raise SystemExit("build context differs from the corresponding source archive")
+        actual.add(name)
+    if actual != expected | {"SHA256SUMS"}:
+        raise SystemExit("incomplete corresponding source archive")
+PY
+  archive_hash="$(sha256sum "$SMOKE_SOURCE_ARCHIVE" | cut -d ' ' -f 1)"
+  manifest_hash="$(sha256sum SHA256SUMS | cut -d ' ' -f 1)"
+  provenance_args=(--build-arg "SOURCE_REVISION=$SMOKE_SOURCE_REVISION"
+                   --build-arg "SOURCE_ARCHIVE_SHA256=$archive_hash"
+                   --build-arg "SOURCE_MANIFEST_SHA256=$manifest_hash")
 fi
 if [ "$runtime" = cuda ]; then
   platform="${platform:-linux/amd64}"
@@ -67,6 +93,16 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 printf 'BUILD: isolated %s candidate %s on %s\n' "$runtime" "$tag" "$(uname -sm)"
+uname -sr
+docker version --format 'DOCKER_SERVER={{.Server.Version}}'
+lscpu | awk -F: '/^Architecture:|^Model name:|^CPU\(s\):/ {print}'
+if [ "$runtime" = cuda ]; then
+  command -v nvidia-smi >/dev/null && command -v nvidia-container-cli >/dev/null || {
+    echo 'BLOCKED: NVIDIA driver or Container Toolkit unavailable' >&2; exit 2;
+  }
+  nvidia-smi -i "$SMOKE_GPU" --query-gpu=uuid,name,driver_version,memory.total,memory.free --format=csv
+  nvidia-container-cli --version
+fi
 docker build "${build_args[@]}" "${provenance_args[@]}" --tag "$tag" .
 image_created="$(docker image inspect --format '{{.Id}}' "$tag")"
 printf 'IMAGE_ID=%s\n' "$image_created"
@@ -76,6 +112,9 @@ container="$(docker run -d --init --network none --cap-drop ALL --security-opt n
     -e ENGINE_API_KEYS="{\"synthetic\":\"$key\",\"second\":\"$other\"}" -e "ENGINE_DEVICE=$device" \
     -e "ENGINE_CPU_INFERENCE_WORKERS=${SMOKE_CPU_INFERENCE_WORKERS:-0}" \
     -e "ENGINE_WORKER_SANDBOX=${SMOKE_SANDBOX:-dedicated}" -e ENGINE_TIMEOUT_SECONDS=900 "$tag")"
+running_image="$(docker inspect --format '{{.Image}}' "$container")"
+[ "$running_image" = "$image_created" ]
+printf 'RUNNING_IMAGE_ID=%s\n' "$running_image"
 wait_ready() {
   for attempt in $(seq 1 45); do
     if docker exec "$container" python -c 'import urllib.request; assert urllib.request.urlopen("http://127.0.0.1:8080/ready",timeout=2).status==200' >/dev/null 2>&1; then return 0; fi
@@ -88,19 +127,26 @@ wait_ready() {
 }
 wait_ready
 if [ -n "${SMOKE_SOURCE_REVISION:-}" ]; then
+  [ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$tag")" = "$SMOKE_SOURCE_REVISION" ]
   docker exec "$container" python -c '
-import json, os, urllib.request
+import json, os, sys, urllib.request
 with urllib.request.urlopen("http://127.0.0.1:8080/source", timeout=3) as response:
     body = json.load(response)
-    assert body["revision"] == os.environ["ENGINE_SOURCE_REVISION"]
+    wanted = dict(zip(("source_revision", "source_archive_sha256", "source_manifest_sha256"), sys.argv[1:]))
+    assert body["revision"] == wanted["source_revision"]
+    assert body["build_provenance"] == wanted
     assert body["corresponding_source"] == os.environ["ENGINE_SOURCE_URL"]
     assert response.headers["Link"] == "<" + body["corresponding_source"] + ">; rel=\"source\""
-print("PINNED_SOURCE_OFFER=PASS")
-'
+print("PINNED_SOURCE_OFFER=" + json.dumps(wanted))
+' "$SMOKE_SOURCE_REVISION" "$archive_hash" "$manifest_hash"
 fi
 if [ -n "${SMOKE_EVIDENCE_DIR:-}" ]; then
   mkdir -p "$SMOKE_EVIDENCE_DIR"
   (umask 077
+   docker image inspect --format '{{json .Id}}' "$image_created" >"$SMOKE_EVIDENCE_DIR/image-id.json"
+   docker exec "$container" python -m pip inspect --local >"$SMOKE_EVIDENCE_DIR/python-inventory.json"
+   docker exec "$container" cat /etc/os-release >"$SMOKE_EVIDENCE_DIR/image-os-release.txt"
+   docker exec "$container" sha256sum /app/requirements.lock >"$SMOKE_EVIDENCE_DIR/dependency-lock.sha256"
    docker exec "$container" python -c 'import urllib.request, sys; sys.stdout.buffer.write(urllib.request.urlopen("http://127.0.0.1:8080/openapi.json", timeout=5).read())' >"$SMOKE_EVIDENCE_DIR/openapi.json"
    printf 'binary_package\tbinary_version\tsource_package\tsource_version\n' >"$SMOKE_EVIDENCE_DIR/system-packages.tsv"
    docker exec "$container" dpkg-query -W -f '${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' >>"$SMOKE_EVIDENCE_DIR/system-packages.tsv")
@@ -134,7 +180,8 @@ else:
 '
 printf 'RUNNING: native synthetic training, image inference and video inference\n'
 docker exec -e SMOKE_TOKEN="$key" -e SMOKE_OTHER_TOKEN="$other" -e "SMOKE_EXPECTED_DEVICE=$device" \
-    -e "SMOKE_AMP=${SMOKE_AMP:-0}" -e "SMOKE_VFR=${SMOKE_VFR_FILE:+1}" "$container" python -m tests.real_smoke
+    -e "SMOKE_AMP=${SMOKE_AMP:-0}" -e "SMOKE_VFR=${SMOKE_VFR_FILE:+1}" \
+    -e "SMOKE_INTERRUPT=${SMOKE_INTERRUPT:-0}" "$container" python -m tests.real_smoke
 docker restart --time 25 "$container" >/dev/null
 wait_ready
 docker exec -e SMOKE_TOKEN="$key" "$container" python -m tests.real_smoke --verify-restart
@@ -143,7 +190,11 @@ if [ "${SMOKE_LEARN:-0}" = 1 ]; then
   docker exec -e SMOKE_TOKEN="$key" "$container" python -m tests.real_smoke --learn || optional_failed=1
 fi
 if [ "${SMOKE_SCALES:-0}" = 1 ]; then
-  docker exec -e SMOKE_TOKEN="$key" -e "SMOKE_EXPECTED_DEVICE=$device" "$container" python -m tests.real_smoke --scales || optional_failed=1
+  docker exec -e SMOKE_TOKEN="$key" -e "SMOKE_EXPECTED_DEVICE=$device" -e "SMOKE_AMP=${SMOKE_AMP:-0}" \
+    "$container" python -m tests.real_smoke --scales || optional_failed=1
+fi
+if [ "${SMOKE_MULTITILE:-0}" = 1 ]; then
+  docker exec -e SMOKE_TOKEN="$key" "$container" python -m tests.real_smoke --multitile || optional_failed=1
 fi
 if [ -n "${SMOKE_PHP_IMAGE:-}" ]; then
   php_fixture="$(mktemp -d)"

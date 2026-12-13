@@ -19,4 +19,4 @@ Separating a program into containers or using HTTP does not automatically establ
 
 ## Dependency provenance and release gates
 
-The direct dependencies are pinned as a candidate, not a complete resolved dependency lock. Before publishing a runnable image: verify upstream hashes, resolve and lock all transitive dependencies per target platform, produce an SBOM and third-party licence notices, scan vulnerabilities, record the exact base-image digest, and archive source/build instructions matching the image. Verify licensing of the exact components distributed and the GPU runtime. No claim of legal clearance or production readiness is made by the existence of this repository.
+The Python dependencies are resolved in hash-locked platform files. Image-level inventories, reproducible system-package inputs, native-library and CUDA advisory coverage, and licensing of the exact distributed components remain release gates. Use the pinned build and source-offer verification in [deployment](DEPLOYMENT.md).

@@ -21,6 +21,11 @@ class Store:
                 device TEXT NOT NULL, started REAL NOT NULL, heartbeat REAL NOT NULL, ended REAL
             )""")
             c.execute("CREATE INDEX IF NOT EXISTS job_history ON jobs(owner, created DESC, id DESC)")
+            c.execute("CREATE TABLE IF NOT EXISTS model_references (job_id TEXT PRIMARY KEY, model_id TEXT NOT NULL)")
+            c.execute("CREATE INDEX IF NOT EXISTS model_references_by_model ON model_references(model_id)")
+            c.execute("CREATE TABLE IF NOT EXISTS retired_models (model_id TEXT PRIMARY KEY, retired REAL NOT NULL, cleaned INTEGER NOT NULL DEFAULT 0)")
+            c.execute("CREATE TABLE IF NOT EXISTS input_reservations (job_id TEXT PRIMARY KEY, owner TEXT NOT NULL, size INTEGER NOT NULL)")
+            c.execute("CREATE INDEX IF NOT EXISTS input_reservations_by_owner ON input_reservations(owner)")
 
     @contextmanager
     def conn(self):
@@ -32,7 +37,8 @@ class Store:
         finally:
             c.close()
 
-    def create(self, job_id, owner, kind, max_active, *, max_owner_active=None, key=None, fingerprint=None):
+    def create(self, job_id, owner, kind, max_active, *, max_owner_active=None, key=None, fingerprint=None,
+               model_id=None, input_size=0, input_quota=None):
         with self.conn() as c:
             c.execute("BEGIN IMMEDIATE")
             if key is not None:
@@ -42,16 +48,28 @@ class Store:
                     if row["fingerprint"] != fingerprint:
                         raise ValueError("idempotency key already used for a different request")
                     return row["job_id"]
+            if model_id is not None and not c.execute("""SELECT 1 FROM jobs WHERE id=? AND owner=?
+                AND kind='training' AND status='succeeded'
+                AND NOT EXISTS (SELECT 1 FROM retired_models WHERE model_id=jobs.id)""", (model_id, owner)).fetchone():
+                raise LookupError("model not found")
             if c.execute("SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running','cancelling')").fetchone()[0] >= max_active:
                 return False
             if max_owner_active is not None and c.execute(
                 "SELECT COUNT(*) FROM jobs WHERE owner=? AND status IN ('queued','running','cancelling')", (owner,)
             ).fetchone()[0] >= max_owner_active:
                 return False
+            if input_quota is not None and input_size + c.execute(
+                "SELECT COALESCE(SUM(size), 0) FROM input_reservations WHERE owner=?", (owner,),
+            ).fetchone()[0] > input_quota:
+                raise OverflowError("job input quota exceeded")
             t = time.time()
             c.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,NULL)", (job_id, owner, kind, "queued", t, t))
             if key is not None:
                 c.execute("INSERT INTO submissions VALUES (?,?,?,?,?)", (owner, kind, key, fingerprint, job_id))
+            if model_id is not None:
+                c.execute("INSERT INTO model_references VALUES (?,?)", (job_id, model_id))
+            if input_size:
+                c.execute("INSERT INTO input_reservations VALUES (?,?,?)", (job_id, owner, input_size))
             return True
 
     def get(self, job_id, owner):
@@ -65,7 +83,42 @@ class Store:
 
     def list_models(self, owner):
         with self.conn() as c:
-            return [dict(r) for r in c.execute("SELECT * FROM jobs WHERE owner=? AND kind='training' AND status='succeeded' ORDER BY created", (owner,))]
+            return [dict(r) for r in c.execute("""SELECT * FROM jobs WHERE owner=? AND kind='training'
+                AND status='succeeded' AND NOT EXISTS (SELECT 1 FROM retired_models WHERE model_id=jobs.id)
+                ORDER BY created""", (owner,))]
+
+    def retired(self, model_id):
+        with self.conn() as c:
+            return c.execute("SELECT 1 FROM retired_models WHERE model_id=?", (model_id,)).fetchone() is not None
+
+    def retire_model(self, model_id, owner):
+        with self.conn() as c:
+            c.execute("BEGIN IMMEDIATE")
+            current = c.execute("""SELECT status FROM jobs WHERE id=? AND owner=? AND kind='training'""",
+                                (model_id, owner)).fetchone()
+            if current is None or current["status"] != "succeeded":
+                raise LookupError("model not found")
+            # Older job rows lacked a reference index. Require those active jobs to finish too.
+            active = c.execute("""SELECT 1 FROM jobs LEFT JOIN model_references ON job_id=jobs.id
+                WHERE owner=? AND kind IN ('inference','evaluation') AND status IN ('queued','running','cancelling')
+                AND (model_id=? OR job_id IS NULL) LIMIT 1""", (owner, model_id)).fetchone()
+            if active:
+                return False
+            c.execute("INSERT OR IGNORE INTO retired_models(model_id,retired) VALUES (?,?)", (model_id, time.time()))
+        return True
+
+    def clean_retired(self, directory, model_id=None):
+        condition = " AND model_id=?" if model_id else ""
+        with self.conn() as c:
+            pending = c.execute("SELECT model_id FROM retired_models WHERE cleaned=0" + condition + " LIMIT 16",
+                                (model_id,) if model_id else ()).fetchall()
+        for (identifier,) in pending:
+            if len(identifier) != 32 or any(ch not in "0123456789abcdef" for ch in identifier):
+                raise ValueError("invalid model ID in persistent state")
+            for name in ("model.pt", "last.pt"):
+                (directory / identifier / name).unlink(missing_ok=True)
+            with self.conn() as c:
+                c.execute("UPDATE retired_models SET cleaned=1 WHERE model_id=?", (identifier,))
 
     def list_jobs(self, owner, kind, status, before, limit):
         terms, args = ["owner=?", "status!='purging'"], [owner]
@@ -102,6 +155,12 @@ class Store:
         with self.conn() as c:
             c.execute("UPDATE attempts SET heartbeat=? WHERE job_id=? AND ended IS NULL", (time.time(), job_id))
 
+    def dead_worker_jobs(self, worker):
+        with self.conn() as c:
+            return [dict(row) for row in c.execute("""SELECT jobs.id,jobs.status FROM jobs
+                JOIN attempts ON jobs.id=attempts.job_id WHERE worker=? AND ended IS NULL
+                AND status IN ('running','cancelling')""", (worker,))]
+
     def attempt(self, job_id):
         with self.conn() as c:
             row = c.execute("SELECT id,device,started,heartbeat,ended FROM attempts WHERE job_id=?",
@@ -115,6 +174,7 @@ class Store:
                                 (status, now, error, job_id)).rowcount
             if changed:
                 c.execute("UPDATE attempts SET ended=? WHERE job_id=?", (now, job_id))
+                c.execute("DELETE FROM input_reservations WHERE job_id=?", (job_id,))
             return bool(changed)
 
     def request_cancellation(self, job_id, owner):
@@ -130,6 +190,11 @@ class Store:
             c.execute("UPDATE jobs SET status='cancelled',updated=? WHERE id=? AND status='cancelling'",
                       (time.time(), job_id))
             c.execute("UPDATE attempts SET ended=? WHERE job_id=? AND ended IS NULL", (time.time(), job_id))
+            c.execute("DELETE FROM input_reservations WHERE job_id=?", (job_id,))
+
+    def release_input(self, job_id):
+        with self.conn() as c:
+            c.execute("DELETE FROM input_reservations WHERE job_id=?", (job_id,))
 
     def recover(self):
         with self.conn() as c:
@@ -142,7 +207,7 @@ class Store:
     def mark_deleted(self, job_id, owner):
         with self.conn() as c:
             return bool(c.execute("""UPDATE jobs SET status='purging' WHERE id=? AND owner=?
-                AND (status IN ('failed','cancelled') OR (status='succeeded' AND kind IN ('evaluation','validation')))""",
+                AND (status IN ('failed','cancelled') OR (status='succeeded' AND kind IN ('evaluation','validation','inference')))""",
                 (job_id, owner)).rowcount)
 
     def mark_expired(self, cutoff, include_models):
@@ -173,5 +238,8 @@ class Store:
             with self.conn() as c:
                 c.execute("DELETE FROM submissions WHERE job_id=?", (job_id,))
                 c.execute("DELETE FROM attempts WHERE job_id=?", (job_id,))
+                c.execute("DELETE FROM model_references WHERE job_id=?", (job_id,))
+                c.execute("DELETE FROM input_reservations WHERE job_id=?", (job_id,))
+                c.execute("DELETE FROM retired_models WHERE model_id=?", (job_id,))
                 c.execute("DELETE FROM jobs WHERE id=? AND status='purging'", (job_id,))
         return len(rows)

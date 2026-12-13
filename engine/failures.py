@@ -8,6 +8,7 @@ class Failure(StrEnum):
     DATASET_LIMIT = "dataset_limit_exceeded"
     MISSING_COVERAGE = "missing_class_coverage"
     DUPLICATE_SPLIT = "duplicate_dataset_split_content"
+    EVALUATION_LEAKAGE = "evaluation_leakage"
     RUNTIME_UNAVAILABLE = "runtime_unavailable"
     CUDA_UNAVAILABLE = "cuda_unavailable"
     CUDA_MEMORY = "cuda_out_of_memory"

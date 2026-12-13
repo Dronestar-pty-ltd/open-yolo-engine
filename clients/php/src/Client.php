@@ -44,6 +44,7 @@ final class Client
     public function resources(): array { return $this->json('/v1/resources'); }
     public function jobResources(string $id): array { return $this->json('/v1/jobs/' . self::id($id) . '/resources'); }
     public function deleteJob(string $id): void { $this->request('/v1/jobs/' . self::id($id), 'DELETE', null, null); }
+    public function deleteModel(string $id): void { $this->request('/v1/models/' . self::id($id), 'DELETE', null, null); }
 
     public function startUpload(int $size, string $sha256): array
     {

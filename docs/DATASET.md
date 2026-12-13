@@ -35,6 +35,10 @@ The service verifies path safety, file types, image integrity, class IDs, box ra
 
 ## Split integrity and derivation
 
-The engine hashes image bytes and rejects exact duplicates across splits. Identical images within one split require identical normalized annotations. Add a root-level `groups.json` object mapping path names such as `images/train/camera01.png` to a group ID. A named group must stay in one split. The engine preserves the supplied assignments. Empty labels identify explicit negative examples. Group protection and byte hashes cover these specified cases.
+The engine hashes decoded RGB pixels and rejects exact duplicates across splits. Identical pixels within one split require identical normalized annotations. Add a root-level `groups.json` object mapping path names such as `images/train/camera01.png` to a group ID. A named group must stay in one split. The engine preserves the supplied assignments. Empty labels identify explicit negative examples.
 
 The optional training `tiles` configuration defines width, height, overlap, minimum visible area fraction, minimum box dimensions in pixels, negative fraction, per-image tile cap and derived-byte cap. The training seed controls negative sampling. Derivation applies to train and validation. Tiles containing a visible fragment that falls below an annotation threshold are discarded together with their labels. This avoids training on visible but unlabelled fragments. The preparation summary records tile and object counts and a manifest SHA-256. The retained job-local manifest records tile bounds, source image hashes, source-label file hashes, original box indices, and tile and label hashes.
+
+## Dataset membership
+
+A registered model retains a private membership manifest after its uploaded and materialized datasets are removed. The model result exposes the manifest SHA-256. The manifest binds the original archive, source file hashes, normalized RGB pixel hashes, labels, annotations, split, supplied group IDs, negatives and derived tile records to the best checkpoint. Pixel equality is exact and can survive a lossless re-encoding. It cannot detect every visually similar or transformed image.

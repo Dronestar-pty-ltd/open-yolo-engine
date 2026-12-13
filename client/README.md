@@ -26,3 +26,5 @@ The client uses the versioned `/v1` routes. `capabilities()` reports available i
 The MIT licence applies only to the client component. It does not grant any rights in the server, upstream model software, weights, or model exports. See `LICENSE` in this directory.
 
 Use `evaluate()` and `validate_dataset()` for asynchronous dataset operations. The `jobs()`, `job_resources()`, `resources()` and `delete_job()` methods cover job management. A failed wait exposes `JobFailed.code` and `JobFailed.job_id`. For large archives, use `start_upload()`, `upload_chunk()`, `upload_status()`, `complete_upload()`, `submit_upload()` and `delete_upload()`. See [the API reference](../docs/API.md) for limits and retry semantics.
+
+Use `client.delete_job(job_id)` to remove an eligible terminal job and `client.delete_model(model_id)` to retire an unused model. Evaluation results include the effective detection policy and held-out classification.

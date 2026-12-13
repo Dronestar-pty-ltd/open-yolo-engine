@@ -7,3 +7,5 @@ SQLite atomically claims each queued job and stores an attempt ID, device, start
 Set `ENGINE_NATIVE_MEMORY_BYTES` for an optional per-process virtual memory limit. Container CPU, memory, PID, upload, storage and egress limits are configured independently. Set `ENGINE_MAX_CONCURRENT_UPLOADS` to cap concurrent multipart and chunk operations and `ENGINE_STAGED_BYTES_PER_CLIENT` for each client's staged dataset reservation.
 
 Inference reports checkpoint load time, processing time and throughput, and Linux peak resident memory. Batching reuses a model within one job. A new job verifies and loads the checkpoint again.
+
+The service supervisor restarts a lane after the worker thread has exited and associated attempt state has been reconciled. A stale heartbeat does not release or rerun a live attempt. Interrupted training is terminal. Process deadlines and process-group cleanup apply before the lane can claim another job.

@@ -6,6 +6,7 @@ import hashlib
 import re
 import shutil
 import stat
+import struct
 import zipfile
 from pathlib import Path, PurePosixPath
 from PIL import Image
@@ -18,7 +19,7 @@ NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,150}$")
 
 def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format="yolo",
                 max_bytes: int = 8 * 1024**3, max_files: int = 50000,
-                evaluation_split: str | None = None):
+                evaluation_split: str | None = None, membership: list | None = None):
     dest.mkdir(parents=True, exist_ok=False)
     splits = ("train", "val", "test")
     images = {split: {} for split in splits}
@@ -88,7 +89,7 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format
         if not images[split] or set(images[split]) != set(labels[split]):
             raise JobError(Failure.INVALID_ANNOTATIONS, "each split requires one label file per image")
         negatives[split] = 0
-        for stem, path in images[split].items():
+        for stem, path in sorted(images[split].items()):
             label = labels[split][stem]
             if path.stem != label.stem:
                 raise ValueError("image and label stems must match exactly")
@@ -98,10 +99,11 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format
                 im.verify()
             with Image.open(path) as im:
                 im.load()
+                pixels = pixel_digest(im)
             boxes = read_boxes(label, len(classes))
             annotation_key = tuple(sorted(boxes))
             image_key = file_digest(path)
-            previous = content.setdefault(image_key, (split, annotation_key))
+            previous = content.setdefault(pixels, (split, annotation_key))
             if previous[0] != split:
                 raise JobError(Failure.DUPLICATE_SPLIT, "identical image occurs in different splits")
             if previous[1] != annotation_key:
@@ -110,6 +112,11 @@ def materialize(archive: Path, dest: Path, classes: list[str], *, dataset_format
             if group is not None and group_splits.setdefault(group, split) != split:
                 raise JobError(Failure.DUPLICATE_SPLIT, "protected image group crosses splits")
             negatives[split] += not boxes
+            if membership is not None:
+                membership.append({"split": split, "image": path.name, "file_sha256": image_key,
+                                   "pixels_sha256": pixels, "labels_sha256": file_digest(label),
+                                   "annotations_sha256": hashlib.sha256(json.dumps(annotation_key).encode()).hexdigest(),
+                                   "group": group, "negative": not boxes})
             for cls, *_ in boxes:
                 counts[split][cls] += 1
         if evaluation_split is None and required and any(n == 0 for n in counts[split]):
@@ -148,6 +155,15 @@ def read_boxes(path, classes):
 def file_digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def pixel_digest(image):
+    """Hash decoded RGB and dimensions independently of container encoding and metadata."""
+    digest = hashlib.sha256(struct.pack(">II", *image.size))
+    # Bound scratch memory even when the image is near the decoded pixel limit.
+    for top in range(0, image.height, 64):
+        digest.update(image.crop((0, top, image.width, min(top + 64, image.height))).convert("RGB").tobytes())
+    return digest.hexdigest()
 
 def convert_coco(document, images, classes, dest):
     if not isinstance(document, dict):

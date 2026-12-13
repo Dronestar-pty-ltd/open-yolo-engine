@@ -1,5 +1,12 @@
 # Change log
 
+## 0.3.0.dev1
+
+- Checkpoint-bound dataset membership with exact decoded-pixel, tile and group leakage checks.
+- Shared inference and evaluation detection settings, policy and prediction hashes, and confidence-threshold analysis.
+- Native result validation, model retirement, active-input reservations, staged data re-verification and periodic cleanup.
+- Startup device preflight, recovery of exited execution lanes and build-embedded source provenance for pinned images.
+
 ## 0.3.0.dev0
 
 - Asynchronous labelled evaluation and dataset validation, with independent confidence-ranked AP and operating-point metrics.

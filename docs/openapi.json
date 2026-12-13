@@ -147,20 +147,25 @@
         "type": "object"
       },
       "BoundingBox": {
+        "additionalProperties": false,
         "properties": {
           "height": {
+            "exclusiveMinimum": 0.0,
             "title": "Height",
             "type": "number"
           },
           "width": {
+            "exclusiveMinimum": 0.0,
             "title": "Width",
             "type": "number"
           },
           "x": {
+            "minimum": 0.0,
             "title": "X",
             "type": "number"
           },
           "y": {
+            "minimum": 0.0,
             "title": "Y",
             "type": "number"
           }
@@ -172,6 +177,100 @@
           "height"
         ],
         "title": "BoundingBox",
+        "type": "object"
+      },
+      "ClassMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "annotations": {
+            "minimum": 0.0,
+            "title": "Annotations",
+            "type": "integer"
+          },
+          "ap50": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ap50"
+          },
+          "ap50_95": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ap50 95"
+          },
+          "class_id": {
+            "exclusiveMaximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Class Id",
+            "type": "integer"
+          },
+          "class_name": {
+            "title": "Class Name",
+            "type": "string"
+          },
+          "f1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "F1",
+            "type": "number"
+          },
+          "false_negatives": {
+            "minimum": 0.0,
+            "title": "False Negatives",
+            "type": "integer"
+          },
+          "false_positives": {
+            "minimum": 0.0,
+            "title": "False Positives",
+            "type": "integer"
+          },
+          "precision": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Precision",
+            "type": "number"
+          },
+          "recall": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Recall",
+            "type": "number"
+          },
+          "true_positives": {
+            "minimum": 0.0,
+            "title": "True Positives",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "true_positives",
+          "false_positives",
+          "false_negatives",
+          "precision",
+          "recall",
+          "f1",
+          "class_id",
+          "class_name",
+          "annotations",
+          "ap50",
+          "ap50_95"
+        ],
+        "title": "ClassMetrics",
         "type": "object"
       },
       "DatasetSpec": {
@@ -203,8 +302,10 @@
         "type": "object"
       },
       "DatasetValidationResult": {
+        "additionalProperties": false,
         "properties": {
           "dataset_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
             "title": "Dataset Sha256",
             "type": "string"
           },
@@ -228,15 +329,20 @@
         "type": "object"
       },
       "Detection": {
+        "additionalProperties": false,
         "properties": {
           "bbox": {
             "$ref": "#/components/schemas/BoundingBox"
           },
           "class_id": {
+            "exclusiveMaximum": 1000.0,
+            "minimum": 0.0,
             "title": "Class Id",
             "type": "integer"
           },
           "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Confidence",
             "type": "number"
           },
@@ -254,6 +360,104 @@
         "title": "Detection",
         "type": "object"
       },
+      "EffectiveDetectionPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classes"
+          },
+          "confidence_floor": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence Floor",
+            "type": "number"
+          },
+          "image_size": {
+            "default": 640,
+            "maximum": 2048.0,
+            "minimum": 64.0,
+            "multipleOf": 32.0,
+            "title": "Image Size",
+            "type": "integer"
+          },
+          "iou": {
+            "default": 0.7,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Iou",
+            "type": "number"
+          },
+          "max_detections": {
+            "default": 300,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Detections",
+            "type": "integer"
+          },
+          "tile_candidate_limit": {
+            "default": 8192,
+            "maximum": 32768.0,
+            "minimum": 1.0,
+            "title": "Tile Candidate Limit",
+            "type": "integer"
+          },
+          "tile_limit": {
+            "default": 64,
+            "maximum": 256.0,
+            "minimum": 1.0,
+            "title": "Tile Limit",
+            "type": "integer"
+          },
+          "tile_merge": {
+            "default": "iou",
+            "enum": [
+              "iou",
+              "edge_containment"
+            ],
+            "title": "Tile Merge",
+            "type": "string"
+          },
+          "tile_overlap": {
+            "default": 0,
+            "maximum": 1024.0,
+            "minimum": 0.0,
+            "title": "Tile Overlap",
+            "type": "integer"
+          },
+          "tile_size": {
+            "anyOf": [
+              {
+                "maximum": 2048.0,
+                "minimum": 128.0,
+                "multipleOf": 32.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tile Size"
+          }
+        },
+        "required": [
+          "confidence_floor"
+        ],
+        "title": "EffectiveDetectionPolicy",
+        "type": "object"
+      },
       "EpochProgress": {
         "properties": {
           "batch": {
@@ -268,6 +472,17 @@
             ],
             "title": "Batch"
           },
+          "current_epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Epoch"
+          },
           "elapsed_seconds": {
             "anyOf": [
               {
@@ -278,6 +493,17 @@
               }
             ],
             "title": "Elapsed Seconds"
+          },
+          "epoch_images_per_second": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch Images Per Second"
           },
           "epochs_completed": {
             "anyOf": [
@@ -300,6 +526,42 @@
               }
             ],
             "title": "Epochs Requested"
+          },
+          "estimated_remaining_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Remaining Seconds"
+          },
+          "final_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Metrics"
+          },
+          "images_processed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images Processed"
           },
           "metrics": {
             "anyOf": [
@@ -356,12 +618,43 @@
       "Evaluate": {
         "additionalProperties": false,
         "properties": {
+          "classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classes"
+          },
           "confidence": {
             "default": 0.25,
             "maximum": 1.0,
             "minimum": 0.001,
             "title": "Confidence",
             "type": "number"
+          },
+          "confidence_floor": {
+            "default": 0.001,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence Floor",
+            "type": "number"
+          },
+          "confidence_thresholds": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 16,
+            "title": "Confidence Thresholds",
+            "type": "array"
           },
           "dataset_format": {
             "default": "yolo",
@@ -380,12 +673,26 @@
             "title": "Image Size",
             "type": "integer"
           },
+          "iou": {
+            "default": 0.7,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Iou",
+            "type": "number"
+          },
           "match_iou": {
             "default": 0.5,
             "exclusiveMinimum": 0.0,
             "maximum": 1.0,
             "title": "Match Iou",
             "type": "number"
+          },
+          "max_detections": {
+            "default": 300,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Detections",
+            "type": "integer"
           },
           "model_id": {
             "pattern": "^[0-9a-f]{32}$",
@@ -400,6 +707,29 @@
               "test"
             ],
             "title": "Split",
+            "type": "string"
+          },
+          "tile_candidate_limit": {
+            "default": 8192,
+            "maximum": 32768.0,
+            "minimum": 1.0,
+            "title": "Tile Candidate Limit",
+            "type": "integer"
+          },
+          "tile_limit": {
+            "default": 64,
+            "maximum": 256.0,
+            "minimum": 1.0,
+            "title": "Tile Limit",
+            "type": "integer"
+          },
+          "tile_merge": {
+            "default": "iou",
+            "enum": [
+              "iou",
+              "edge_containment"
+            ],
+            "title": "Tile Merge",
             "type": "string"
           },
           "tile_overlap": {
@@ -430,19 +760,174 @@
         "title": "Evaluate",
         "type": "object"
       },
+      "EvaluationMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence_analysis": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ThresholdMetrics"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Analysis"
+          },
+          "f1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "F1",
+            "type": "number"
+          },
+          "false_negatives": {
+            "minimum": 0.0,
+            "title": "False Negatives",
+            "type": "integer"
+          },
+          "false_positives": {
+            "minimum": 0.0,
+            "title": "False Positives",
+            "type": "integer"
+          },
+          "map50": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map50"
+          },
+          "map50_95": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map50 95"
+          },
+          "per_class": {
+            "items": {
+              "$ref": "#/components/schemas/ClassMetrics"
+            },
+            "minItems": 1,
+            "title": "Per Class",
+            "type": "array"
+          },
+          "precision": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Precision",
+            "type": "number"
+          },
+          "recall": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Recall",
+            "type": "number"
+          },
+          "true_positives": {
+            "minimum": 0.0,
+            "title": "True Positives",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "true_positives",
+          "false_positives",
+          "false_negatives",
+          "precision",
+          "recall",
+          "f1",
+          "per_class",
+          "map50",
+          "map50_95"
+        ],
+        "title": "EvaluationMetrics",
+        "type": "object"
+      },
       "EvaluationResult": {
+        "additionalProperties": false,
         "properties": {
           "annotations": {
+            "minimum": 0.0,
             "title": "Annotations",
             "type": "integer"
           },
+          "classification": {
+            "anyOf": [
+              {
+                "enum": [
+                  "training_set",
+                  "validation_set",
+                  "verified_held_out",
+                  "unverified_independent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
           "confidence_floor": {
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Confidence Floor",
             "type": "number"
           },
           "dataset_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
             "title": "Dataset Sha256",
             "type": "string"
+          },
+          "detection_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectiveDetectionPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detection_policy_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Policy Sha256"
+          },
+          "detection_sequence_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Sequence Sha256"
           },
           "device": {
             "title": "Device",
@@ -456,19 +941,20 @@
             "$ref": "#/components/schemas/Evaluate"
           },
           "images": {
+            "minimum": 1.0,
             "title": "Images",
             "type": "integer"
           },
           "metrics": {
-            "additionalProperties": true,
-            "title": "Metrics",
-            "type": "object"
+            "$ref": "#/components/schemas/EvaluationMetrics"
           },
           "model_id": {
+            "pattern": "^[0-9a-f]{32}$",
             "title": "Model Id",
             "type": "string"
           },
           "model_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
             "title": "Model Sha256",
             "type": "string"
           },
@@ -514,6 +1000,7 @@
         "type": "object"
       },
       "InferenceResult": {
+        "additionalProperties": false,
         "properties": {
           "checkpoint_load_seconds": {
             "anyOf": [
@@ -525,6 +1012,40 @@
               }
             ],
             "title": "Checkpoint Load Seconds"
+          },
+          "detection_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectiveDetectionPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detection_policy_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Policy Sha256"
+          },
+          "detection_sequence_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Sequence Sha256"
           },
           "device": {
             "title": "Device",
@@ -553,6 +1074,8 @@
             "title": "Frames Per Second"
           },
           "frames_processed": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
             "title": "Frames Processed",
             "type": "integer"
           },
@@ -566,12 +1089,14 @@
             "type": "string"
           },
           "model_id": {
+            "pattern": "^[0-9a-f]{32}$",
             "title": "Model Id",
             "type": "string"
           },
           "model_sha256": {
             "anyOf": [
               {
+                "pattern": "^[0-9a-f]{64}$",
                 "type": "string"
               },
               {
@@ -586,6 +1111,7 @@
             "type": "string"
           },
           "predictions_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
             "title": "Predictions Sha256",
             "type": "string"
           },
@@ -614,6 +1140,18 @@
             ],
             "title": "Timestamp Basis",
             "type": "string"
+          },
+          "timestamp_unit": {
+            "anyOf": [
+              {
+                "const": "ms",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp Unit"
           },
           "truncated": {
             "title": "Truncated",
@@ -753,19 +1291,23 @@
         "type": "object"
       },
       "PredictionFrame": {
+        "additionalProperties": false,
         "properties": {
           "detections": {
             "items": {
               "$ref": "#/components/schemas/Detection"
             },
+            "maxItems": 1000,
             "title": "Detections",
             "type": "array"
           },
           "frame_index": {
+            "minimum": 0.0,
             "title": "Frame Index",
             "type": "integer"
           },
           "image_height": {
+            "exclusiveMinimum": 0.0,
             "title": "Image Height",
             "type": "integer"
           },
@@ -781,6 +1323,7 @@
             "title": "Image Name"
           },
           "image_width": {
+            "exclusiveMinimum": 0.0,
             "title": "Image Width",
             "type": "integer"
           },
@@ -795,7 +1338,23 @@
             ],
             "title": "Tiles Processed"
           },
+          "timestamp_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "opencv_ffmpeg_position_ms",
+                  "nominal_fps"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp Method"
+          },
           "timestamp_ms": {
+            "minimum": 0.0,
             "title": "Timestamp Ms",
             "type": "number"
           },
@@ -823,6 +1382,61 @@
           "detections"
         ],
         "title": "PredictionFrame",
+        "type": "object"
+      },
+      "ThresholdMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "f1": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "F1",
+            "type": "number"
+          },
+          "false_negatives": {
+            "minimum": 0.0,
+            "title": "False Negatives",
+            "type": "integer"
+          },
+          "false_positives": {
+            "minimum": 0.0,
+            "title": "False Positives",
+            "type": "integer"
+          },
+          "precision": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Precision",
+            "type": "number"
+          },
+          "recall": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Recall",
+            "type": "number"
+          },
+          "true_positives": {
+            "minimum": 0.0,
+            "title": "True Positives",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "true_positives",
+          "false_positives",
+          "false_negatives",
+          "precision",
+          "recall",
+          "f1",
+          "confidence"
+        ],
+        "title": "ThresholdMetrics",
         "type": "object"
       },
       "Train": {
@@ -970,6 +1584,7 @@
         "type": "object"
       },
       "TrainingResult": {
+        "additionalProperties": false,
         "properties": {
           "architecture": {
             "title": "Architecture",
@@ -983,6 +1598,7 @@
             "type": "array"
           },
           "dataset_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
             "title": "Dataset Sha256",
             "type": "string"
           },
@@ -1055,6 +1671,7 @@
           "last_sha256": {
             "anyOf": [
               {
+                "pattern": "^[0-9a-f]{64}$",
                 "type": "string"
               },
               {
@@ -1063,20 +1680,50 @@
             ],
             "title": "Last Sha256"
           },
+          "membership_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Membership Sha256"
+          },
           "metrics": {
             "additionalProperties": {
               "type": "number"
             },
+            "minProperties": 1,
             "title": "Metrics",
             "type": "object"
           },
           "model_id": {
+            "pattern": "^[0-9a-f]{32}$",
             "title": "Model Id",
             "type": "string"
           },
           "model_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
             "title": "Model Sha256",
             "type": "string"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "float32",
+                  "cuda_amp"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
           },
           "resource_usage": {
             "anyOf": [
@@ -1307,7 +1954,7 @@
   },
   "info": {
     "title": "Open YOLO Engine",
-    "version": "0.3.0.dev0"
+    "version": "0.3.0.dev1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1661,12 +2308,44 @@
         "x-config-json-schema": {
           "additionalProperties": false,
           "properties": {
+            "classes": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "maxItems": 1000,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Classes"
+            },
             "confidence": {
               "default": 0.25,
               "maximum": 1,
               "minimum": 0.001,
               "title": "Confidence",
               "type": "number"
+            },
+            "confidence_floor": {
+              "default": 0.001,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Confidence Floor",
+              "type": "number"
+            },
+            "confidence_thresholds": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 16,
+              "title": "Confidence Thresholds",
+              "type": "array"
             },
             "dataset_format": {
               "default": "yolo",
@@ -1685,12 +2364,26 @@
               "title": "Image Size",
               "type": "integer"
             },
+            "iou": {
+              "default": 0.7,
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "title": "Iou",
+              "type": "number"
+            },
             "match_iou": {
               "default": 0.5,
               "exclusiveMinimum": 0,
               "maximum": 1,
               "title": "Match Iou",
               "type": "number"
+            },
+            "max_detections": {
+              "default": 300,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Max Detections",
+              "type": "integer"
             },
             "model_id": {
               "pattern": "^[0-9a-f]{32}$",
@@ -1705,6 +2398,29 @@
                 "test"
               ],
               "title": "Split",
+              "type": "string"
+            },
+            "tile_candidate_limit": {
+              "default": 8192,
+              "maximum": 32768,
+              "minimum": 1,
+              "title": "Tile Candidate Limit",
+              "type": "integer"
+            },
+            "tile_limit": {
+              "default": 64,
+              "maximum": 256,
+              "minimum": 1,
+              "title": "Tile Limit",
+              "type": "integer"
+            },
+            "tile_merge": {
+              "default": "iou",
+              "enum": [
+                "iou",
+                "edge_containment"
+              ],
+              "title": "Tile Merge",
               "type": "string"
             },
             "tile_overlap": {
@@ -2667,6 +3383,71 @@
       }
     },
     "/v1/models/{model_id}": {
+      "delete": {
+        "operationId": "delete_model_v1_models__model_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource missing or belongs to another client"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                }
+              }
+            },
+            "description": "Resource state or idempotency conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete Model"
+      },
       "get": {
         "operationId": "model_info_v1_models__model_id__get",
         "parameters": [

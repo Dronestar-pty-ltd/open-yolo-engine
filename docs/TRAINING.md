@@ -7,3 +7,5 @@ Check the progress endpoint during training. Its metrics describe the last saved
 Successful jobs register a private best checkpoint and keep the final checkpoint. The registry reports both checksums and the input archive checksum. The engine reloads the best checkpoint and confirms its class mapping before publishing the model ID. Keep registered checkpoint files within the engine-owned volume.
 
 Set `mixed_precision` to request CUDA AMP. The worker compares finite full- and mixed-precision outputs on its current model using a generated input before accepting AMP. This check runs offline. CUDA numerical and checkpoint compatibility require the native device-specific acceptance run.
+
+Progress separates sampled batch loss and learning rate, completed-epoch metrics and final metrics. Estimated remaining time uses the mean of completed epoch durations after the second epoch and stays unavailable before then. It estimates the remaining requested epochs and can change with native early stopping. The result records whether the trainer used float32 or CUDA AMP.

@@ -32,3 +32,5 @@ The client makes one HTTP attempt per request. Retry a job submission with the s
 See the [API reference](../../docs/API.md) and the [MIT licence](LICENSE).
 
 Use `evaluate()` and `validateDataset()` for asynchronous dataset operations. The `jobs()`, `jobResources()`, `resources()` and `deleteJob()` methods cover job management. For large archives, use `startUpload()`, `uploadChunk()`, `uploadStatus()`, `completeUpload()`, `submitUpload()` and `deleteUpload()`. [Upload semantics and limits](../../docs/API.md)
+
+Use `$client->deleteJob($jobId)` to remove an eligible terminal job and `$client->deleteModel($modelId)` to retire an unused model. Evaluation results include the effective detection policy and held-out classification.

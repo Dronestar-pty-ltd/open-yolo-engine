@@ -86,6 +86,16 @@ def test_bad_checkpoint_and_nonvideo_rejected(tmp_path,monkeypatch):
     req['checkpoint_sha256']=runtime.sha256(model)
     with pytest.raises(ValueError,match='only local'): runtime.inference(job,req)
 
+
+def test_presentation_timestamp_duplicate_and_fallback():
+    assert runtime.video_timestamp(120.0, 25, 2, 120.0) == (120.0, "container_pts")
+    for broken in (0, -1, 110, float("nan"), float("inf")):
+        assert runtime.video_timestamp(broken, 25, 5, 120.0) == (200.0, "nominal_frame_rate")
+    assert runtime.video_timestamp(0, 25, 5, 240.0) == (240.0, "nominal_frame_rate")
+    with pytest.raises(runtime.JobError) as rejected:
+        runtime.video_timestamp(float("nan"), 0, 5, 120.0)
+    assert rejected.value.code == runtime.Failure.MEDIA
+
 def test_tiled_coordinates_and_class_aware_reconciliation(monkeypatch):
     def predict(model, tile, cfg, device, index, timestamp):
         origin = int(tile[0, 0, 0])
